@@ -137,6 +137,8 @@ The fans for enjoying!</p>
 <div class="row"><label for="ttsText">Message text</label><textarea id="ttsText" rows="4" style="width:100%" placeholder="Enter the message to speak"></textarea></div>
 <div class="row"><label for="ttsVoice">Voice</label><select id="ttsVoice"><option value="">Loading voices…</option></select><button class="bs" id="ttsReload" type="button">Reload voices</button></div>
 <div class="row"><button class="bv" id="ttsGenerate" type="button">Generate speech</button><audio id="ttsPreview" controls hidden aria-label="Generated speech preview"></audio></div>
+<div class="row"><label for="deviceVoice">Device voice (preview only)</label><select id="deviceVoice"><option value="">No device voices available</option></select><button class="bs" id="deviceSpeak" type="button">Preview device voice</button><button class="bs" id="deviceStop" type="button">Stop</button></div>
+<div style="font-size:13px;color:#aaa">Device-voice preview plays through your speakers only; browsers do not provide the audio for encoding or recording into an alert. Use a generated remote voice or import audio for alerts.</div>
 <div id="ttsStatus" role="status" style="font-size:13px;color:#aaa;overflow-wrap:anywhere">Remote voices are provided by Wags' Puzzle Space. Your text is sent to that service. EMNet requires a complete ZCZC header.</div>
 <div style="font-size:13px;color:#aaa">Remote service: 50 successful requests per day; generation can take up to 90 seconds. <a href="https://eas.tools/tts-docs.html" target="_blank" rel="noopener noreferrer">Voice documentation</a> · <a href="https://eas.tools/demos.html" target="_blank" rel="noopener noreferrer">Voice demos</a></div>
 </details>
@@ -1020,6 +1022,21 @@ $("#amr").onclick=async()=>{
   alertRecorder.start();$("#amr").textContent="Stop recording";setNote("RECORDING AUDIO MESSAGE");
  }catch(err){if(alertStream)alertStream.getTracks().forEach(t=>t.stop());alertStream=null;setNote("MICROPHONE UNAVAILABLE")}
 };
+// Browser speechSynthesis can preview OS voices, but does not expose their PCM to Web Audio.
+function deviceVoices(){
+ const select=$("#deviceVoice"),previous=select.value,voices=window.speechSynthesis?window.speechSynthesis.getVoices():[];
+ select.replaceChildren();voices.forEach((voice,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=voice.name+" ("+voice.lang+")";select.appendChild(o)});
+ if(!voices.length)select.appendChild(new Option("No device voices available", ""));else if([...select.options].some(o=>o.value===previous))select.value=previous;
+ $("#deviceSpeak").disabled=!voices.length;
+}
+if(window.speechSynthesis){if(window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener("voiceschanged",deviceVoices);deviceVoices()}else $("#deviceSpeak").disabled=true;
+$("#deviceSpeak").onclick=()=>{const text=$("#ttsText").value.trim(),voices=window.speechSynthesis.getVoices(),voice=voices[Number($("#deviceVoice").value)];
+ if(!text){$("#ttsStatus").textContent="Enter a message first.";return}if(!voice){$("#ttsStatus").textContent="No device voice is available.";return}
+ window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.voice=voice;
+ utterance.onerror=()=>{$("#ttsStatus").textContent="Device voice preview failed."};window.speechSynthesis.speak(utterance);
+ $("#ttsStatus").textContent="Playing device voice preview only; it is not loaded as alert audio.";
+};
+$("#deviceStop").onclick=()=>{if(window.speechSynthesis)window.speechSynthesis.cancel()};
 // EAS Tools' remote toolkit TTS: generate an ordinary message buffer, not tones.
 const TTS_BASE="https://wagspuzzle.space/tools/eas-tts/",TTS_API=TTS_BASE+"index.php?handler=toolkit";
 let ttsPreviewUrl=null,ttsBusy=false;
