@@ -133,6 +133,14 @@ The fans for enjoying!</p>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
 <div class="row"><input type="text" id="amf" readonly="" aria-label="Alert audio message" placeholder="No audio message loaded"></div>
+<details class="g" id="ttsPanel"><summary>Text-to-speech audio message</summary>
+<div class="row"><label for="ttsText">Message text</label><textarea id="ttsText" rows="4" style="width:100%" placeholder="Enter the message to speak"></textarea></div>
+<div class="row"><label for="ttsVoice">Voice</label><select id="ttsVoice"><option value="">Loading voices…</option></select><button class="bs" id="ttsReload" type="button">Reload voices</button></div>
+<div class="row"><button class="bv" id="ttsGenerate" type="button">Generate speech</button><audio id="ttsPreview" controls hidden aria-label="Generated speech preview"></audio></div>
+<div id="ttsStatus" role="status" style="font-size:13px;color:#aaa;overflow-wrap:anywhere">Remote voices are provided by Wags' Puzzle Space. Your text is sent to that service. EMNet requires a complete ZCZC header.</div>
+<div style="font-size:13px;color:#aaa">Remote service: 50 successful requests per day; generation can take up to 90 seconds. <a href="https://eas.tools/tts-docs.html" target="_blank" rel="noopener noreferrer">Voice documentation</a> · <a href="https://eas.tools/demos.html" target="_blank" rel="noopener noreferrer">Voice demos</a></div>
+</details>
+
 <input type="file" id="amfile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.aiff,.caf,.opus" hidden="">
 <div id="shl" style="font-size:13px;color:#aaa;margin:-4px 0 8px;overflow-wrap:anywhere"></div>
 <div class="row"><input type="text" id="capt" disabled spellcheck="false" autocomplete="off" placeholder="IPAWS text (turn on CAP Formatting to edit; added to the end of the scroll)" aria-label="IPAWS CAP text added to the end of the scroll"></div>
@@ -984,31 +992,76 @@ const sendRwt=(short,auto)=>{if(eanBad($("#rwo").value,"RWT")){$("#shl").textCon
  const url=wav([addPops(x,fs,bu)],fs);a.rec=url;a.att=[];{const ee=bu.filter(u=>u.k==="E");if(ee.length)a.eomT=Math.max(...ee.map(u=>u.e))}render();enqueuePlay(a,url)};
 $("#rwt").onclick=()=>sendRwt(false);$("#rwts").onclick=()=>sendRwt(true);
 // Optional outgoing audio message: import a file or record from the microphone.
-let alertMsg=null,alertMsgName="",alertRecorder=null,alertStream=null,alertChunks=[];
-async function setAlertMessage(blob,name){
+let alertMsg=null,alertMsgName="",alertRecorder=null,alertStream=null,alertChunks=[],messageRevision=0;
+async function setAlertMessage(blob,name,revision=++messageRevision){
  try{
-  const ac=mkAC(48000),buf=await decAB(ac,await rdAB(blob));try{ac.close()}catch(_){}
+  const ac=mkAC(48000);let buf;try{buf=await decAB(ac,await rdAB(blob))}finally{try{ac.close()}catch(_){}}
+  if(revision!==messageRevision)return false;
   if(!buf||!buf.length)return setNote("BAD AUDIO MESSAGE");
   const mono=new Float32Array(buf.length);
   for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<mono.length;i++)mono[i]+=d[i]/buf.numberOfChannels}
   let pcm=buf.sampleRate===48000?mono:resamp(mono,buf.sampleRate,48000),peak=0;
   for(let i=0;i<pcm.length;i++)peak=Math.max(peak,Math.abs(pcm[i]));
   const gain=peak>.92?.92/peak:1;if(gain!==1)pcm=Float32Array.from(pcm,v=>v*gain);
-  alertMsg=pcm;alertMsgName=name||"Audio message";$("#amf").value=alertMsgName+" ("+Math.round(pcm.length/48000)+" s)";setNote("AUDIO MESSAGE LOADED");
- }catch(err){setNote("BAD AUDIO MESSAGE")}
+  alertMsg=pcm;alertMsgName=name||"Audio message";$("#amf").value=alertMsgName+" ("+Math.round(pcm.length/48000)+" s)";setNote("AUDIO MESSAGE LOADED");return true;
+ }catch(err){if(revision===messageRevision)setNote("BAD AUDIO MESSAGE");return false}
 }
 $("#ami").onclick=()=>$("#amfile").click();
 $("#amfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await setAlertMessage(f,f.name)};
-$("#amc").onclick=()=>{alertMsg=null;alertMsgName="";$("#amf").value="";setNote("AUDIO MESSAGE CLEARED")};
+$("#amc").onclick=()=>{messageRevision++;alertMsg=null;alertMsgName="";$("#amf").value="";setNote("AUDIO MESSAGE CLEARED")};
 $("#amr").onclick=async()=>{
  if(alertRecorder&&alertRecorder.state==="recording"){alertRecorder.stop();$("#amr").textContent="Record microphone";return}
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")return setNote("MIC RECORDING NOT SUPPORTED");
+ messageRevision++;
  try{
   alertStream=await navigator.mediaDevices.getUserMedia({audio:true});alertChunks=[];alertRecorder=new MediaRecorder(alertStream);
   alertRecorder.ondataavailable=e=>{if(e.data&&e.data.size)alertChunks.push(e.data)};
   alertRecorder.onstop=async()=>{const b=new Blob(alertChunks,{type:alertRecorder.mimeType||"audio/webm"});alertStream.getTracks().forEach(t=>t.stop());alertStream=null;await setAlertMessage(b,"Microphone recording")};
   alertRecorder.start();$("#amr").textContent="Stop recording";setNote("RECORDING AUDIO MESSAGE");
  }catch(err){if(alertStream)alertStream.getTracks().forEach(t=>t.stop());alertStream=null;setNote("MICROPHONE UNAVAILABLE")}
+};
+// EAS Tools' remote toolkit TTS: generate an ordinary message buffer, not tones.
+const TTS_BASE="https://wagspuzzle.space/tools/eas-tts/",TTS_API=TTS_BASE+"index.php?handler=toolkit";
+let ttsPreviewUrl=null,ttsBusy=false;
+async function loadTtsVoices(){
+ const select=$("#ttsVoice"),reload=$("#ttsReload"),status=$("#ttsStatus"),previous=select.value;
+ reload.disabled=true;
+ try{
+  const response=await fetch(TTS_API+"&voicelist=true");if(!response.ok)throw new Error("Voice list unavailable (HTTP "+response.status+")");
+  const data=await response.json();if(!data.voices||typeof data.voices!=="object"||!Object.keys(data.voices).length)throw new Error("Voice list is empty");
+  select.replaceChildren();for(const [id,label] of Object.entries(data.voices)){if(typeof label!=="string")continue;const option=document.createElement("option");option.value=id;option.textContent=label;select.appendChild(option)}
+  if(!select.options.length)throw new Error("Voice list is empty");
+  if([...select.options].some(o=>o.value===previous))select.value=previous;else if([...select.options].some(o=>o.value==="paul"))select.value="paul";
+  status.textContent="Remote voices are provided by Wags' Puzzle Space. Your text is sent to that service. EMNet requires a complete ZCZC header.";
+ }catch(e){if(!select.value)select.replaceChildren(new Option("Voice list unavailable", ""));status.textContent="Could not load voices: "+e.message+". Check your connection and reload."}
+ finally{reload.disabled=false}
+}
+$("#ttsReload").onclick=loadTtsVoices;
+$("#ttsPanel").addEventListener("toggle",()=>{if($("#ttsPanel").open&&!$("#ttsVoice").value)loadTtsVoices()});
+$("#ttsGenerate").onclick=async()=>{
+ if(ttsBusy)return;const text=$("#ttsText").value.trim(),voice=$("#ttsVoice").value,status=$("#ttsStatus");
+ if(!text){status.textContent="Enter a message first.";return}if(!voice){status.textContent="Load and select a voice first.";return}
+ const voiceName=$("#ttsVoice").selectedOptions[0].textContent,revision=++messageRevision,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),100000);ttsBusy=true;$("#ttsGenerate").disabled=true;status.textContent="Generating speech (this can take up to 90 seconds)…";
+ try{
+  const response=await fetch(TTS_API,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({text,voice,useOverrideTZ:"UTC"}),signal:controller.signal});
+  const type=(response.headers.get("content-type")||"").toLowerCase();
+  if(!response.ok||type.includes("json")){let error="TTS service error (HTTP "+response.status+")";try{const data=await response.json();if(data.error)error=String(data.error)}catch(_){}throw new Error(error)}
+  let blob;
+  if(type.includes("audio/")||type.includes("octet-stream"))blob=await response.blob();
+  else{
+   const html=await response.text(),doc=new DOMParser().parseFromString(html,"text/html"),link=doc.querySelector("#downloadlink a[download]");
+   if(!link)throw new Error("The service returned no audio. It may be unavailable or the request timed out.");
+   const url=new URL(link.getAttribute("href"),TTS_BASE);if(url.origin!==new URL(TTS_BASE).origin||!url.pathname.startsWith("/tools/eas-tts/"))throw new Error("Unexpected audio URL from service");
+   const audio=await fetch(url.href,{signal:controller.signal});if(!audio.ok)throw new Error("Could not download generated audio");blob=await audio.blob();
+  }
+  if(!blob.size)throw new Error("The service returned empty audio.");
+  if(revision!==messageRevision){status.textContent="Speech generated, but a newer audio message replaced this request.";return}
+  if(!await setAlertMessage(blob,"TTS: "+voiceName,revision))throw new Error("Could not decode the generated audio.");
+  if(revision!==messageRevision)return;
+  if(ttsPreviewUrl)URL.revokeObjectURL(ttsPreviewUrl);ttsPreviewUrl=URL.createObjectURL(blob);$("#ttsPreview").src=ttsPreviewUrl;$("#ttsPreview").hidden=false;
+  status.textContent="Speech loaded as the alert audio message. Preview it here, then enter a SAME header and press OK!";
+ }catch(e){status.textContent=e.name==="AbortError"?"TTS request timed out. Try shorter text or another voice.":"TTS failed: "+(e.message||"Network error")+". Your existing message was not replaced."}
+ finally{clearTimeout(timer);ttsBusy=false;$("#ttsGenerate").disabled=false}
 };
 // SAME header box: enter a header, then OK! encodes it with the optional audio message.
 const EANBLK={err:"EAN ENCODING BLOCKED",why:"Encoding an EAN is blocked on purpose in the built-in encoder. Every SAME code from the PEP and EAN originators is blocked, and so is the EAN event from any originator. This is intentional, not a bug."},eanBad=(o,e)=>o==="PEP"||o==="EAN"||e==="EAN";
