@@ -55,3 +55,7 @@ Under **Custom language and display text**, enter your own page, alert log, and 
 New TTS controls provide a fallback message on browsers missing the APIs they require; the rest of the application still requires a modern browser and compatibility with particular older versions is not guaranteed. The EAS Tools local WASM voices are not included yet.
 
 To start a spoken announcement from the SAME header, enter or build a valid header and select **Create text from SAME header** in the TTS panel. Review and edit the text before generating speech; this uses the current alert language and formatting settings and does not send an alert. For EMNet, use the raw ZCZC header as the speech text instead.
+
+For a fictional location, choose **Custom location name** in the guided builder. The name is used only in this browser session and is not transmitted. SAME headers always contain a six-digit location: leave the code blank to encode `000000` (all of the United States to receivers), or enter a six-digit custom code. Other receivers may treat it differently or reject it. Do not transmit test alerts over public airwaves.
+
+When custom page fields are enabled, generated alert and crawl text uses those fields too. Explicit custom log or crawl text takes precedence for its respective display. Long page fields are shortened on the simulated screen when necessary to avoid overlapping; the full log text is retained.

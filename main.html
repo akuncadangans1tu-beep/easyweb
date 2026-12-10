@@ -144,7 +144,9 @@ The fans for enjoying!</p>
 <div class="alert-field"><label for="buildEvent">Event</label><select id="buildEvent"></select></div>
 <div class="alert-field"><label for="customEvent">Custom event code (select Custom code above)</label><input type="text" id="customEvent" maxlength="3" placeholder="3 characters, e.g. ABC"></div>
 <div class="alert-field"><label for="customEventName">Custom event name (optional)</label><input type="text" id="customEventName" maxlength="100" placeholder="Event name"></div>
-<div class="alert-field"><label for="buildLoc">Locations (six-digit SAME codes)</label><input type="text" id="buildLoc" placeholder="051059, 024031"></div>
+<div class="alert-field"><label for="buildLocMode">Location mode</label><select id="buildLocMode"><option value="known">Known SAME locations</option><option value="custom">Custom location name</option></select></div>
+<div class="alert-field" id="knownLocFields"><label for="buildLoc">Locations (six-digit SAME codes)</label><input type="text" id="buildLoc" placeholder="051059, 024031"></div>
+<div class="alert-field" id="customLocFields" hidden><label for="customLocName">Custom location name</label><input type="text" id="customLocName" maxlength="100" placeholder="e.g. Example City"><label for="customLocCode">SAME location code (optional)</label><input type="text" id="customLocCode" maxlength="6" inputmode="numeric" placeholder="000000 if blank"><div style="font-size:13px;color:#aaa">The name is local only and is not encoded. SAME needs a six-digit location: leaving this blank uses 000000, which means all of the United States to receivers. Custom codes may not be recognized by other receivers.</div></div>
 <div class="alert-field"><label for="buildDuration">Duration (HHMM)</label><input type="text" id="buildDuration" value="0030" maxlength="4" inputmode="numeric"></div>
 <div class="alert-field"><label for="buildIssue">Issue time (JJJHHMM UTC)</label><input type="text" id="buildIssue" maxlength="7" inputmode="numeric" placeholder="Current UTC if blank"></div>
 <div class="alert-field"><label for="buildSender">Sender ID</label><input type="text" id="buildSender" maxlength="8" placeholder="Up to 8 characters"></div>
@@ -153,7 +155,7 @@ The fans for enjoying!</p>
 </div></details>
 <details class="alert-form"><summary>Custom language and display text</summary>
 <div class="alert-fields">
-<div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. This does not translate speech or change the SAME header.</div>
+<div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. Page text is used in the generated message; custom log and crawl fields override it when filled. This does not translate speech or change the SAME header.</div>
 <div class="alert-field"><label for="customPageOrg">Page originator</label><input type="text" id="customPageOrg" maxlength="100"></div>
 <div class="alert-field"><label for="customPageIssued">Page issued line</label><input type="text" id="customPageIssued" maxlength="100"></div>
 <div class="alert-field"><label for="customPageEvent">Page event</label><input type="text" id="customPageEvent" maxlength="100"></div>
@@ -504,7 +506,7 @@ for(const k in ENC)D.EVENTS[k]=(/^[AEIOU]/i.test(ENC[k])?"an ":"a ")+ENC[k];
 D.ORGS.CIV="The Civil Authorities";for(const k in D.EVENTS)EV[k]=plain(D.EVENTS[k]);for(const k in D.ORGS)ORG[k]=plain(D.ORGS[k]);
 const MARINE=/^(57|58|59|61|65|73|75|77|91|92|93|94|96|97|98)/;
 function marineName(n){return n.replace(/,\s*(PZ|PK|PH|PS|PM|AN|AM|GM|LS|LM|LH|LC|LE|LO|SL)$/,"").replace(/\.$/,"")} // no trailing period: the crawl formats add their own punctuation
-function locName(l){const n=D.SAME[l.slice(1)],p=D.SUBDIV[l[0]];if(!n)return""+l+"";if(MARINE.test(l.slice(1)))return marFips?l:marZone?(p?p+" ":"")+marineName(n):marineName(D.SAME[l.slice(1,3)+"000"]||n); // marZone off (default): marine codes show their area name (the state part, first two digits, e.g. the whole Eastern North Pacific); on: the zone name (county part); FIPS option wins over both.  "Show Marine FIPS code in scroll": marine areas show their 6-digit code, counties are unchanged
+function locName(l,m){if(m&&m.customLocationLabels&&m.customLocationLabels[l])return m.customLocationLabels[l];const n=D.SAME[l.slice(1)],p=D.SUBDIV[l[0]];if(!n)return""+l+"";if(MARINE.test(l.slice(1)))return marFips?l:marZone?(p?p+" ":"")+marineName(n):marineName(D.SAME[l.slice(1,3)+"000"]||n); // marZone off (default): marine codes show their area name (the state part, first two digits, e.g. the whole Eastern North Pacific); on: the zone name (county part); FIPS option wins over both.  "Show Marine FIPS code in scroll": marine areas show their 6-digit code, counties are unchanged
 const i=n.lastIndexOf(", ");if(i<0)return fw!=="8"?n.replace(/^All of /,"State of "):n;const nm=n.slice(0,i),st=n.slice(i+2),cm=nm.match(/^City of (.+)$/);if(cm)return(p?p+" ":"")+cm[1]+", city, "+st;return(p?p+" ":"")+nm.replace(/ County\b/,"")+" "+st}
 let selYear="",selTZ="",capOn=false,capText="",capFmt="1",capEnd="text",marFips=false,marZone=false;
 const tzo=()=>selTZ?{timeZone:selTZ}:{};
@@ -527,17 +529,23 @@ function capSt(l){const a="0"+l.slice(1,3)+"000",n=D.SAME[l.slice(1,3)+"000"];if
  return n?n.replace(/^All of /,""):""}
 function capAll(l){const k=l.slice(1);return l[0]==="0"&&k.slice(2)==="000"&&k!=="00000"&&!MARINE.test(k)&&D.SAME[k]?D.SAME[k]:""} // a whole-state code (e.g. 10000 "All of Delaware"), not a county, marine zone or the nationwide code
 function capGroups(ls,join){const g=[];ls.forEach(l=>{const st=capSt(l),al=capAll(l);let e=g.find(x=>x.st===st);if(!e)g.push(e={st,c:[],al:""});if(al)e.al=al;e.c.push(capCty(l))});return g.map((x,i)=>x.al?(i?"":"for  ")+x.al:(i?"The":"for the")+" following "+(x.st?x.st+" ":"")+"counties: "+x.c.join(join)).join(". ")} // formats 2 and 4: a statewide group reads "for  All of State" (two spaces, first group) or "All of State" (later groups) instead of the county list
+// Page overrides are also used in generated log/crawl text so they do not conflict.
+function alertHead(m,spanish){
+ if(spanish){const event=esEvName(m.evt);return (m.customPageOrg||ES_ORG[m.org]||customOrigins[m.org]||D.ORGS[m.org]||"Un originador desconocido ("+m.org+")")+" "+(m.customPageIssued||(m.org==="CIV"?"han":"ha")+" emitido "+esArt(event))+" "+(m.customPageEvent||event)}
+ return (m.customPageOrg||orgPh(m.org))+" "+(m.customPageIssued||(m.org==="CIV"?"have":"has")+" issued")+" "+(m.customPageEvent||evPh(m.evt));
+}
 function capCrawl(m,a){const nat=m.locs.some(l=>l.slice(1)==="00000"),f=capFmt,ip=capText.replace(/\s+/g," ").trim(),ls=m.locs;let w,sep=". ";
- if(nat)w="for  The United States"; // two spaces after "for" are intentional; the period comes from the separator
+ if(m.customLocationLabels)w="for  "+m.locs.map(l=>locName(l,m)).join(" - ");
+ else if(nat)w="for  The United States"; // two spaces after "for" are intentional; the period comes from the separator
  else if(f==="2"){w=capGroups(ls," - ");sep=".  "}
  else if(f==="4")w=capGroups(ls,"- ");
  else if(f==="3")w="for the following counties: "+ls.map(locName).join(" - ");
  else w="for  "+ls.map(locName).join(" - ");
- const head=`${orgPh(m.org)} ${m.org==="CIV"?"have":"has"} issued ${evPh(m.evt)} ${w}${sep}Effective until ${capDate(a.exp,f)}.`;
+ const head=`${alertHead(m,false)} ${w}${sep}Effective until ${capDate(a.exp,f)}.`;
  const id=m.id.trim(),idp=f==="4"?" "+id+" ":id,tail=capEnd==="id"?idp:capEnd==="both"?(ip?ip+(f==="4"?" ":"  ")+idp:idp):ip; // sender ID has no brackets: spaces around it instead (Format 4 adds them itself, the others already have the two spaces before it and one after)
  if(f==="4")return head+(tail?" "+tail:"");
  return head+"  "+(tail?tail+" ":"")}
-function e2t1(m,a,x){if(capOn){const c=capCrawl(m,a);a.crawl=c;return c}const t=`${orgPh(m.org)} ${m.org==="CIV"?"have":"has"} issued ${evPh(m.evt)} for ${m.locs.length===1&&m.locs[0].slice(1)==="00000"?"the United States":"the following counties: "+m.locs.map(locName).join(" - ")}. Effective Until ${dts(a.exp)} ${tzn(a.exp)}.`,i=m.id.trim(),y=x?"  "+x:"";a.crawl=t+(fw==="8"?"  "+i:"")+y;return t+"  "+i+y}
+function e2t1(m,a,x){if(capOn){const c=capCrawl(m,a);a.crawl=c;return c}const t=`${alertHead(m,false)} for ${m.customLocationLabels?m.locs.map(l=>locName(l,m)).join(" - "):m.locs.length===1&&m.locs[0].slice(1)==="00000"?"the United States":"the following counties: "+m.locs.map(l=>locName(l,m)).join(" - ")}. Effective Until ${dts(a.exp)} ${tzn(a.exp)}.`,i=m.id.trim(),y=x?"  "+x:"";a.crawl=t+(fw==="8"?"  "+i:"")+y;return t+"  "+i+y}
 // EAN test message: "THIS IS ONLY A TEST... " before the normal crawl and " ... THIS IS ONLY A TEST." after it (spaces are intentional)
 function e2t(m,a,x){const t=e2t0(m,a,x);if(!a.eanTest)return t;const P="THIS IS ONLY A TEST... ",S=" ... THIS IS ONLY A TEST.";a.crawl=P+a.crawl+S;return P+t+S}
 function alarm(s){const D={Warning:3,Watch:2.5,Advisory:2,Statement:1.5,Information:1}[s];if(!ctx||!D)return;
@@ -574,6 +582,20 @@ function ctr(s,y){g.save();g.font=FONT;const c=g.measureText("M").width*SX;g.res
 const MAXC=26;
 function wrapW(s,n){const out=[];let line="";for(let w of String(s).split(/\s+/)){if(!w)continue;while(w.length>n){if(line){out.push(line);line=""}out.push(w.slice(0,n));w=w.slice(n)}if(!line)line=w;else if((line+" "+w).length<=n)line+=" "+w;else{out.push(line);line=w}}if(line)out.push(line);return out.length?out:[""]}
 function ctrW(s,y){const L=String(s).split("\n").flatMap(x=>wrapW(x,MAXC));L.forEach((t,i)=>ctr(t,y+36*i));return L.length}
+// Keep wrapped page fields and the crawl on separate rows. Extremely long page
+// text is shortened on the simulated display; the complete alert text stays in the log.
+function fitAlertPage(layout,titleRow,origin,issued,event){
+ const lines=t=>String(t).split("\n").flatMap(x=>wrapW(x,MAXC));
+ const groups=[{key:"org",want:layout.org,lines:lines(origin)},{key:"is",want:layout.is,lines:lines(issued)},{key:"ev",want:layout.ev,lines:lines(event)},{key:"sc",want:layout.sc,lines:[""]}];
+ groups.sort((a,b)=>a.want-b.want||["org","is","ev","sc"].indexOf(a.key)-["org","is","ev","sc"].indexOf(b.key));
+ let end=titleRow+1,collision=false;for(const q of groups){if(q.want<end||q.want+q.lines.length>12)collision=true;end=q.want+q.lines.length}
+ if(!collision)return{layout,groups};
+ const available=11-titleRow;let remaining=available-groups.length;groups.forEach(q=>q.used=1);
+ while(remaining>0){let changed=false;for(const q of groups){if(remaining&&q.used<q.lines.length){q.used++;remaining--;changed=true}}if(!changed)break}
+ for(const q of groups){if(q.used<q.lines.length){q.lines=q.lines.slice(0,q.used);q.lines[q.used-1]=q.lines[q.used-1].slice(0,MAXC-3)+"..."}}
+ let cursor=titleRow+1;groups.forEach((q,i)=>{const needed=groups.slice(i).reduce((sum,item)=>sum+item.lines.length,0),row=Math.max(cursor,Math.min(q.want,12-needed));layout[q.key]=row;cursor=row+q.lines.length});
+ return{layout,groups};
+}
 let rafP=false;function raf(t){rafP=false;frame(t)}
 // Interlace: the picture is scanned as IL=525 lines (the NTSC line count) spread over the whole picture height, split into two fields (even lines
 // 0,2,4... and odd lines 1,3,5...). Each field is a fresh snapshot taken ~1/59.94 s after the previous one; the other field's lines keep showing the
@@ -783,7 +805,7 @@ function frame(now){g.setTransform(1,0,0,1,0,0);g.fillStyle="#000";g.fillRect(0,
     if(k0<=3){L.org=Math.max(L.org,L.sc+2);L.is=L.org+Math.max(2,Wo);L.ev=L.is+Math.max(2,Wi)} // positions 1-5: the page text sits below the crawl
     else if(k0<=7){L.org=Math.max(2,Wt+1);L.sc=Math.min(11,Math.max(k0,L.org+Wo+1));L.is=Math.min(L.sc+2,Math.max(L.sc+1,12-Wi));L.ev=L.is+Wi} // positions 6-9: originator above the crawl, "issued" text below it, kept on screen
     else{L.org=Math.max(L.org,Wt+2);L.is=L.org+Math.max(2,Wo);L.sc=Math.min(11,Math.max(k0,L.is+Wi));L.ev=L.is+Wi}} // positions 10-11: text stays at the top, crawl at the bottom
-   if(full){g.fillStyle=CM[cmode].bg;g.fillRect(0,0,640,480);const ti=m.laa?(CU&&CU.title||"LOCAL ACCESS ALERT"):m.evt==="EAN"?(m.eanTest?"NATIONAL EAS TEST":esOn()?"ALERTA NACIONAL":"NATIONAL ALERT"):esOn()?"ALERTA DE EMERGENCIA":"EMERGENCY ALERT SYSTEM";if(CU)ctrW(ti,R(0));else ctr(ti,R(spos>=10?1:0));ctrW(orgN(m),R(L.org));if(CU)ctrW(issTxt(m),R(L.is));else ctr(issTxt(m),R(L.is));ctrW(evN(m),R(L.ev))}else if(crawlBg&&(vd?vd===bgVid:bgImg)){g.fillStyle=CM[cmode].bg;g.fillRect(71,R(L.sc)-18,504,36)}
+   if(full){g.fillStyle=CM[cmode].bg;g.fillRect(0,0,640,480);const ti=m.laa?(CU&&CU.title||"LOCAL ACCESS ALERT"):m.evt==="EAN"?(m.eanTest?"NATIONAL EAS TEST":esOn()?"ALERTA NACIONAL":"NATIONAL ALERT"):esOn()?"ALERTA DE EMERGENCIA":"EMERGENCY ALERT SYSTEM";if(CU){ctrW(ti,R(0));ctrW(orgN(m),R(L.org));ctrW(issTxt(m),R(L.is));ctrW(evN(m),R(L.ev))}else{const titleRow=spos>=10?1:0,page=fitAlertPage(L,titleRow,orgN(m),issTxt(m),evN(m));ctr(ti,R(titleRow));page.groups.filter(q=>q.key!=="sc").forEach(q=>q.lines.forEach((line,i)=>ctr(line,R(L[q.key]+i))))}}else if(crawlBg&&(vd?vd===bgVid:bgImg)){g.fillStyle=CM[cmode].bg;g.fillRect(71,R(L.sc)-18,504,36)}
    
    const s=cur.a.crawl||cur.a.text;g.font=FONT;const w=g.measureText(s).width*SX,P=504+w;
    if(cur.pos==null){cur.pos=0;cur.wait=null}
@@ -843,10 +865,16 @@ function fit(){}
 $("#clearlogs").onclick=()=>{alerts.length=0;render();setNote("ALERT LOGS CLEARED")};
 function render(){$("#log").innerHTML=alerts.filter(a=>a.scr===SCR).map(a=>{const m=a.m;return m.type==="NNNN"?`<div class="e"><b>EOM</b> <small>${esc(a.when)} / ${esc(a.src)}</small></div>`:
  `<div class="e ${a.exp>new Date?"on":""}" style="border-left-color:${SEV[a.sev]}"><b>${m.evt}</b> ${esc(evN(m))}<br>${esc(a.text)}<br><small>${esc(a.when)} / ${esc(a.src)} ${m.laa?"":" / Until "+fmtT(a.exp)+" UTC"}</small>${a.held?`<div class="hd">Held: not in the FIPS filter<button class="bs" data-fwd="${a.fid}">Forward</button></div>`:a.fwd?`<div class="hd ok">Forwarded manually</div>`:""}${a.rec?`<audio controls src="${a.rec}"></audio><a download="EASyWEB-${m.evt}-${a.stamp}.wav" href="${a.rec}">Save recording</a>`:a.recording?" <small>recording...</small>":""}</div>`}).join("")}
+function applyCustomPageFields(m){
+ if(!m||m.evt==="EAN"||!$("#customTextEnabled").checked)return false;
+ m.customPageOrg=$("#customPageOrg").value.trim();m.customPageIssued=$("#customPageIssued").value.trim();m.customPageEvent=$("#customPageEvent").value.trim();return true;
+}
 function mk(m,src,when){const a={m,src,when,scr:SCR,fid:++fidN,stamp:new Date().toISOString().replace(/[:.]/g,"-")};if(m.type==="ZCZC"){{const r2=csRaw(m.raw);if(r2!==m.raw){m.raw=r2;m.id=(r2.match(/-([^-]{1,8})-$/)||[])[1]||m.id}} // callsign override: blank = keep the sender ID from the header, filled = the new callsign replaces it
  a.ean=m.evt==="EAN";if(a.ean&&eanTestOn){a.eanTest=m.eanTest=true;eanTestOn=false;eanTestUi()} // EAN test message is one-shot: this EAN uses it, then the setting goes back to off
- const t=times(m);a.iss=t.iss;a.exp=t.exp;{const ls=esLang;esLang=false;a.sev=sev(e2t(m,a));esLang=ls}a.text=e2t(m,a);
- if(!a.ean&&$("#customTextEnabled").checked){m.customPageOrg=$("#customPageOrg").value.trim();m.customPageIssued=$("#customPageIssued").value.trim();m.customPageEvent=$("#customPageEvent").value.trim();const text=$("#customAlertText").value.trim(),crawl=$("#customCrawlText").value.trim();if(text)a.text=text;if(crawl)a.crawl=crawl}
+ const t=times(m);a.iss=t.iss;a.exp=t.exp;{const ls=esLang;esLang=false;a.sev=sev(e2t(m,a));esLang=ls}
+ const useCustom=applyCustomPageFields(m);
+ a.text=e2t(m,a);
+ if(useCustom){const text=$("#customAlertText").value.trim(),crawl=$("#customCrawlText").value.replace(/\s+/g," ").trim();if(text)a.text=text;if(crawl)a.crawl=crawl}
  }alerts.unshift(a);render();return a}
 // multi-monitor engine: every monitor has its own source, decoder, ring buffer and recording
 function ensure(){if(ctx){ctx.resume();return}ctx=new(window.AudioContext||window.webkitAudioContext)}
@@ -1024,7 +1052,7 @@ const sendRwt=(short,auto)=>{if(eanBad($("#rwo").value,"RWT")){$("#shl").textCon
  const n=new Date,p=(v,w)=>String(v).padStart(w,"0"),org=$("#rwo").value,doy=Math.floor((Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())-Date.UTC(n.getUTCFullYear(),0,0))/864e5),
   jul=p(doy,3)+p(n.getUTCHours(),2)+p(n.getUTCMinutes(),2),raw=`ZCZC-${org}-RWT-${locs.join("-")}+0015-${jul}-${sid}-`,
   m={type:"ZCZC",raw,org,evt:"RWT",locs,dur:"0015",jul,id:sid},a=mkIp(m,"EASyWEB RWT",n.toLocaleTimeString(),auto&&auto.ip);
- if(short)a.text=a.crawl=esOn()?esHead(org,"RWT"):`${orgPh(org)} ${org==="CIV"?"have":"has"} issued ${evPh("RWT")}`; // Short RWT: no locations, expiry or sender ID in the crawl; Send RWT keeps the full crawl
+ if(short){const head=alertHead(m,esOn()),custom=$("#customTextEnabled").checked;if(!custom||!$("#customAlertText").value.trim())a.text=head;if(!custom||!$("#customCrawlText").value.trim())a.crawl=head;} // Short RWT: no locations, expiry or sender ID in the crawl; Send RWT keeps the full crawl
  const fs=48000,GAP=.86,parts=[],bu=[];let t=0;const add=(g,k)=>{if(k)bu.push({k,t,e:t+g.length/fs});parts.push({t,g});t+=g.length/fs};
  for(let i=0;i<3;i++){if(i)t+=GAP;add(genSame(raw,fs,.8),"H")}
  t+=1;
@@ -1066,7 +1094,7 @@ $("#ttsFromHeader").onclick=()=>{
  const result=shParse($("#sh").value),status=$("#ttsStatus"),field=$("#ttsText");
  if(result.err){status.textContent="Cannot create text: "+(result.why||result.err);return}
  if(field.value.trim()&&!window.confirm("Replace the current TTS message with text from the SAME header?"))return;
- try{const m=result.m,t=times(m),info={iss:t.iss,exp:t.exp};field.value=e2t0(m,info,"").trim();status.textContent="Text created from the SAME header. Review or edit it before generating speech."}
+ try{const m=result.m,t=times(m),info={iss:t.iss,exp:t.exp};applyCustomPageFields(m);field.value=e2t0(m,info,"").trim();status.textContent="Text created from the SAME header. Review or edit it before generating speech."}
  catch(e){status.textContent="Could not create text from the header. Check your date and time settings."}
 };
 // Browser speechSynthesis can preview OS voices, but does not expose their PCM to Web Audio.
@@ -1130,15 +1158,17 @@ $("#ttsGenerate").onclick=async()=>{
 };
 // SAME header box: enter a header, then OK! encodes it with the optional audio message.
 const EANBLK={err:"EAN ENCODING BLOCKED",why:"Encoding an EAN is blocked on purpose in the built-in encoder. Every SAME code from the PEP and EAN originators is blocked, and so is the EAN event from any originator. This is intentional, not a bug."},eanBad=(o,e)=>o==="PEP"||o==="EAN"||e==="EAN";
-function shParse(v){const t=v.trim().toUpperCase().replace(/\s+$/,"");if(!t)return{err:"TYPE A SAME HEADER"};
+let pendingLocation=null;
+function shParse(v,locationOverride){const t=v.trim().toUpperCase().replace(/\s+$/,"");if(!t)return{err:"TYPE A SAME HEADER"};
  const m=t.match(/^ZCZC-([A-Z]{3})-([A-Z0-9]{3})((?:-\d{6})+)\+(\d{4})-(\d{7})-([^-]{1,8})-$/);
  if(!m)return{err:"BAD HEADER FORMAT",why:"Format: ZCZC-ORG-EEE-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-"};
  if(m[2]==="EAN"||m[1]==="EAN"||m[1]==="PEP")return EANBLK;
  const locs=m[3].slice(1).split("-");if(locs.length>31)return{err:"MAX 31 LOCATIONS"};
- const bad=locs.filter(l=>!D.SAME[l.slice(1)]);if(bad.length)return{err:"UNKNOWN LOCATION "+bad[0],why:"Unknown location code(s): "+bad.join(", ")};
+ const custom=locationOverride||(pendingLocation&&pendingLocation.raw===t?pendingLocation:null);
+ const bad=locs.filter(l=>!D.SAME[l.slice(1)]&&(!custom||custom.code!==l));if(bad.length)return{err:"UNKNOWN LOCATION "+bad[0],why:"Unknown location code(s): "+bad.join(", ")};
  const du=m[4],hh=+du.slice(0,2),mm=+du.slice(2);if(mm>59)return{err:"BAD DURATION"};
  const j=+m[5].slice(0,3),h=+m[5].slice(3,5),mi=+m[5].slice(5);if(j<1||j>366||h>23||mi>59)return{err:"BAD ISSUE TIME"};
- const id=m[6].padEnd(8," ");return{m:{type:"ZCZC",raw:`ZCZC-${m[1]}-${m[2]}${m[3]}+${m[4]}-${m[5]}-${id}-`,org:m[1],evt:m[2],locs,dur:du,jul:m[5],id}}}
+ const id=m[6].padEnd(8," "),labels=custom&&locs.includes(custom.code)?{[custom.code]:custom.label}:null;return{m:{customLocationLabels:labels,type:"ZCZC",raw:`ZCZC-${m[1]}-${m[2]}${m[3]}+${m[4]}-${m[5]}-${id}-`,org:m[1],evt:m[2],locs,dur:du,jul:m[5],id}}}
 // Guided builder uses the same validation and EAN/PEP safeguards as the header box.
 (function initBuilder(){
  const org=$("#buildOrg"),evt=$("#buildEvent");
@@ -1146,23 +1176,25 @@ function shParse(v){const t=v.trim().toUpperCase().replace(/\s+$/,"");if(!t)retu
  Object.keys(ENC).filter(k=>k!=="EAN").sort().forEach(k=>evt.add(new Option(k+" — "+ENC[k],k)));
  org.add(new Option("Custom code", "custom"));evt.add(new Option("Custom code", "custom"));org.value="EAS";evt.value="RMT";
 })();
+$("#buildLocMode").onchange=()=>{const custom=$("#buildLocMode").value==="custom";$("#knownLocFields").hidden=custom;$("#customLocFields").hidden=!custom};
 $("#buildHeader").onclick=()=>{
  const status=$("#buildStatus"),org=($("#buildOrg").value==="custom"?$("#customOrg").value:$("#buildOrg").value).trim().toUpperCase(),event=($("#buildEvent").value==="custom"?$("#customEvent").value:$("#buildEvent").value).trim().toUpperCase();
- const locs=$("#buildLoc").value.trim().split(/[\s,]+/).filter(Boolean),duration=$("#buildDuration").value.trim(),sender=$("#buildSender").value.trim().toUpperCase(),now=new Date(),day=Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-Date.UTC(now.getUTCFullYear(),0,1))/86400000)+1;
+ const customMode=$("#buildLocMode").value==="custom",customName=$("#customLocName").value.trim().replace(/\s+/g," "),customCode=$("#customLocCode").value.trim()||"000000",locs=customMode?[customCode]:$("#buildLoc").value.trim().split(/[\s,]+/).filter(Boolean),duration=$("#buildDuration").value.trim(),sender=$("#buildSender").value.trim().toUpperCase(),now=new Date(),day=Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-Date.UTC(now.getUTCFullYear(),0,1))/86400000)+1;
  const pad=(n,w)=>String(n).padStart(w,"0"),issue=$("#buildIssue").value.trim()||pad(day,3)+pad(now.getUTCHours(),2)+pad(now.getUTCMinutes(),2);
  if(!/^[A-Z]{3}$/.test(org)||!/^[A-Z0-9]{3}$/.test(event)){status.textContent="Use a three-letter originator and a three-character alphanumeric event.";return}
+ if(customMode&&!customName){status.textContent="Enter a custom location name.";return}
  if(!locs.length||locs.some(l=>!/^\d{6}$/.test(l))){status.textContent="Enter at least one six-digit SAME location.";return}
  if(!/^[A-Z0-9/ ]{1,8}$/.test(sender)){status.textContent="Enter a sender ID of 1–8 letters, numbers, spaces or slashes.";return}
- const raw="ZCZC-"+org+"-"+event+"-"+locs.join("-")+"+"+duration+"-"+issue+"-"+sender+"-",parsed=shParse(raw);
+ const raw="ZCZC-"+org+"-"+event+"-"+locs.join("-")+"+"+duration+"-"+issue+"-"+sender+"-",parsed=shParse(raw,customMode?{code:customCode,label:customName}:null);
  if(parsed.err){status.textContent=parsed.why||parsed.err;return}
  const on=$("#customOrgName").value.trim(),en=$("#customEventName").value.trim();
  if($("#buildOrg").value==="custom"&&on&&!D.ORGS[org])customOrigins[org]=on;
  if($("#buildEvent").value==="custom"&&en&&!ENC[event])customEvents[event]=(/^(a |an |the )/i.test(en)?"":art(en)+" ")+en;
- $("#sh").value=raw;shLive();status.textContent="Header ready. Review it, then press OK to encode.";
+ pendingLocation=customMode?{raw,code:customCode,label:customName}:null;$("#sh").value=raw;shLive();status.textContent=customMode&&customCode==="000000"?"Header ready. 000000 means all of the United States on the wire; your custom name is local only.":"Header ready. Review it, then press OK to encode.";
 };
 function shLive(){const r=shParse($("#sh").value),e=$("#shl"),v=$("#sh").value.trim();
  if(!v){e.textContent="";return}
- e.textContent=r.m?evN(r.m)+" / "+orgN(r.m)+" / "+r.m.locs.map(locName).join(" - "):(r.why||r.err)}
+ e.textContent=r.m?evN(r.m)+" / "+orgN(r.m)+" / "+r.m.locs.map(l=>locName(l,r.m)).join(" - "):(r.why||r.err)}
 $("#sh").oninput=shLive;
 $("#shb").onclick=()=>{const r=shParse($("#sh").value);if(r.err){shLive();return setNote(r.err.slice(0,20))}
  if(playingA||cur||playQ.length||holdOn)return setNote("ALERT IN PROGRESS");
@@ -1395,7 +1427,7 @@ $("#dscb").onclick=()=>{dscOn=!dscOn;dscUi();dscSave()};
 $("#dscu").oninput=e=>{dscUrl=e.target.value.trim();dscUi();dscSave()};
 // the EAS text log attached to every post: the SAME header, the decoded fields and the alert text
 function dscLog(a){const m=a.m,L=["EASyWEB EAS TEXT LOG",""];try{
- L.push("Source:      "+a.src,"Decoded:     "+a.stamp.replace(/^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d+)Z$/,"$1:$2:$3.$4Z"),"SAME header: "+m.raw,"Originator:  "+m.org,"Event:       "+m.evt+" - "+evN(m),"Sender ID:   "+m.id.trim(),"Locations:   "+m.locs.map(l=>l+" = "+locName(l)).join("; "));
+ L.push("Source:      "+a.src,"Decoded:     "+a.stamp.replace(/^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d+)Z$/,"$1:$2:$3.$4Z"),"SAME header: "+m.raw,"Originator:  "+m.org,"Event:       "+m.evt+" - "+evN(m),"Sender ID:   "+m.id.trim(),"Locations:   "+m.locs.map(l=>l+" = "+locName(l,m)).join("; "));
  if(a.iss&&a.exp)L.push("Issued:      "+a.iss.toISOString(),"Expires:     "+a.exp.toISOString());
  if(m.eanTest)L.push("EAN test message: yes");
  L.push("","Alert text:",a.text||"");if(a.crawl&&a.crawl.trim()!==(a.text||"").trim())L.push("","Crawl:",a.crawl)}catch(e){L.push("SAME header: "+(m&&m.raw||""))}return L.join("\n")+"\n"}
@@ -1411,7 +1443,7 @@ async function dscFetch(mk0){const u=new URL(dscUrl.trim());u.searchParams.set("
 // Embed shown in Discord: author, title, severity color (the same SEV colors as the built-in EAS log) and the text log in a code block
 const dscColor=a=>{const h=(SEV[a.sev]||SEV.Unknown).replace("#",""),f=h.length===3?h.replace(/./g,"$&$&"):h;return parseInt(f,16)};
 function dscEmbed(a){const m=a.m,L=[];try{
- L.push("Source: "+a.src,"Decoded: "+a.stamp.replace(/^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d+)Z$/,"$1:$2:$3.$4Z"),"SAME header: "+m.raw,"Originator: "+m.org,"Event: "+m.evt+" - "+evN(m),"Sender ID: "+m.id.trim(),"Locations: "+m.locs.map(l=>l+" = "+locName(l)).join("; "));
+ L.push("Source: "+a.src,"Decoded: "+a.stamp.replace(/^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d+)Z$/,"$1:$2:$3.$4Z"),"SAME header: "+m.raw,"Originator: "+m.org,"Event: "+m.evt+" - "+evN(m),"Sender ID: "+m.id.trim(),"Locations: "+m.locs.map(l=>l+" = "+locName(l,m)).join("; "));
  if(a.iss&&a.exp)L.push("Issued: "+a.iss.toISOString(),"Expires: "+a.exp.toISOString());
  if(m.eanTest)L.push("EAN test message: yes");
  L.push("","Alert text:",a.text||"");if(a.crawl&&a.crawl.trim()!==(a.text||"").trim())L.push("","Crawl:",a.crawl)}catch(e){L.push("SAME header: "+(m&&m.raw||""))}
@@ -1433,7 +1465,7 @@ let esLang=false,biLang=false,rwSaved=null,arOn=false,arDay=0,arTm="12:00",arLas
 const ES_ORG={EAS:"Un Participante del EAS",WXR:"El Servicio Meteorologico Nacional",CIV:"Las Autoridades Civiles",PEP:"El Principal Punto de Entrada del Sistema",EAN:"La Cadena de Notificaciones de Acciones de Emergencias"},ES_EV={EAN:"Notificacion de Actos de Emergencia",EAT:"Cancelacion de Actos de Emergencia",NIC:"Centro de Informacion Nacional",NPT:"Prueba Periodica Nacional",RMT:"Prueba Requerida Mensualmente",RWT:"Prueba Requerida Semanalmente",TOA:"Alerta de Tornado",TOR:"Advertencia de Tornado",SVA:"Alerta de Tormenta Severa",SVR:"Advertencia de Tormenta Severa",SVS:"Informe Meteorologico de Condiciones Severas",SPS:"Informe Meteorologico Especial",FFA:"Alerta de Inundacion Repentina",FFW:"Advertencia de Inundacion Repentina",FFS:"Informe de Inundacion Repentina",FLA:"Alerta de Inundaciones",FLW:"Advertencia de Inundaciones",FLS:"Informe de Inundaciones",WSA:"Alerta de Tormenta Invernal",WSW:"Advertencia de Tormenta Invernal",BZW:"Advertencia de Vientos Huracanados con Nevada",HWA:"Alerta de Vientos Fuertes",HWW:"Advertencia de Vientos Fuertes",HUA:"Alerta de Huracan",HUW:"Advertencia de Huracan",HLS:"Informe de Huracan",TSA:"Alerta de Maremoto",TSW:"Advertencia de Maremoto",EVI:"Evacuacion Inmediata",CEM:"Mensaje de Emergencia Civil",DMO:"Advertencia de Practica/Demonstracion",ADR:"Mensaje Administrativo",AVW:"Advertencia de Avalancha",AVA:"Vigila de Avalancha",CAE:"Emergencia de Secuestro de Nino",CDW:"Advertencia de Peligro Civil",CFA:"Vigila de Inundacion en la Costa",CFW:"Advertencia de Inundacion en la Costa",DSW:"Advertencia de tempestad de polvo",EQW:"Advertencia de Terremoto",FRW:"Advertencia de Fuego",HMW:"Advertencia de Materiales Peligrosos",LEW:"Advertencia de Ejecucion de la Ley",LAE:"Emergencia en el Area Local",NMN:"Notificacion de Mensaje en la red electronica",NUW:"Advertencia en la Planta Nuclear",RHW:"Advertencia de Peligro Radiologico",SPW:"Advertencia de Lugar de Refugios",SMW:"Advertencia Especial Marina",TOE:"911 Emergencia de Falla Telefonica",TRA:"Vigila de Tormenta Tropical",TRW:"Advertencia de Tormenta Tropical",VOW:"Advertencia Volcanica"};
 const esOn=()=>esLang&&fw==="8",biOn=()=>!esLang&&biLang&&fw==="8",esPlain=s=>s.replace(/^(Un|Una|El|La|Las|Los) /,""),esArt=e=>/^(Informe|Mensaje|Centro)\b/.test(e)?"un":"una",esEvName=c=>ES_EV[c]||plain(evFull(c)),esEvN=m=>esEvName(m.evt);
 const esHead=(o,c)=>{const e=esEvName(c);return `${ES_ORG[o]||customOrigins[o]||D.ORGS[o]||"Un originador desconocido ("+o+")"} ${o==="CIV"?"han":"ha"} emitido ${esArt(e)} ${e}`};
-function esTxt(m,a){const w=m.locs.length===1&&m.locs[0].slice(1)==="00000"?"para los Estados Unidos":"para los siguientes condados: "+m.locs.map(locName).join(" - ");return `${esHead(m.org,m.evt)} ${w}. En vigor hasta ${dts(a.exp)} ${tzn(a.exp)}.`}
+function esTxt(m,a){const w=m.customLocationLabels?"para "+m.locs.map(l=>locName(l,m)).join(" - "):m.locs.length===1&&m.locs[0].slice(1)==="00000"?"para los Estados Unidos":"para los siguientes condados: "+m.locs.map(l=>locName(l,m)).join(" - ");return `${alertHead(m,true)} ${w}. En vigor hasta ${dts(a.exp)} ${tzn(a.exp)}.`}
 function e2t0(m,a,x){if(esOn()){const t=esTxt(m,a)+"  "+m.id.trim()+(x?"  "+x:"");a.crawl=t;return t}const t=e2t1(m,a,x);if(!biOn())return t;const s="   "+esTxt(m,a)+"  "+m.id.trim();a.crawl=a.crawl.replace(/\s+$/,"")+s;return t.replace(/\s+$/,"")+s} // English crawl, 3 spaces, Spanish crawl, then the sender ID with the same 2 spaces as the English one
 function lgSync(){const o=fw==="8";if(!o){esLang=false;biLang=false}$("#lgb").disabled=!o;$("#lgc").disabled=!o||esLang;$("#lgb").classList.toggle("off",!esLang);$("#lgbt").textContent="Spanish alerts: "+(esLang?"on":"off");$("#lgc").classList.toggle("off",!biLang||esLang);$("#lgct").textContent="Crawl: "+(biLang&&!esLang?"English + Spanish":"English only")}
 $("#lgb").onclick=()=>{esLang=!esLang;lgSync()};$("#lgc").onclick=()=>{biLang=!biLang;lgSync()};lgSync();
