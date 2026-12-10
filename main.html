@@ -42,6 +42,11 @@ input[type=text],input[type=number],input[type=password]{flex:1;min-width:0;heig
 .dot{width:26px;height:26px;border-radius:50%;background:#2f2;box-shadow:0 0 10px #2f2}.off .dot{background:#444;box-shadow:none}
 @media(max-width:800px){.app{grid-template-columns:1fr}.side{min-height:0;border-left:0;border-top:4px solid var(--red);box-shadow:0 -6px 14px rgba(224,32,15,.45)}#cv{width:100%}}
 #about{min-height:100vh;display:flex;justify-content:center;padding:24px;background:var(--side)}.abw{width:min(640px,100%);display:grid;gap:14px;align-content:start;font-size:16px;line-height:1.45;overflow-wrap:anywhere}.abw p{margin:0}.abw a{color:#9cf}
+/* Stack the alert builder fields so they remain usable in the narrow sidebar. */
+.alert-form summary{cursor:pointer}.alert-fields{display:grid;gap:10px;margin-top:10px;min-width:0}
+.alert-field{display:grid;gap:4px;min-width:0}.alert-field input[type=text],.alert-field select,.alert-field textarea{width:100%;min-width:0}
+.alert-field textarea{min-height:70px;resize:vertical;background:#000;color:var(--ink);font:inherit;font-size:14px;border:2px solid var(--red);border-radius:8px;padding:8px 10px}
+.alert-form .bv{width:auto;min-width:104px;padding:0 12px;justify-self:start}.alert-check{display:flex;gap:8px;align-items:center}
 [hidden]{display:none!important}
 #menu{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;background:var(--side)}
 #menu .lcdf{width:min(460px,100%)}.logo.big{font-size:clamp(52px,9vw,84px)}
@@ -130,23 +135,31 @@ The fans for enjoying!</p>
 <div id="arwl" hidden style="font-size:13px;color:#aaa;margin:-4px 0 8px;overflow-wrap:anywhere"></div>
 <div class="row" id="ipr" hidden><label style="display:flex;align-items:center;gap:8px;cursor:pointer" title="Simulates the IPAWS weekly test: an RWT at 1:00 PM Eastern to the states you pick, with the IPAWS OPEN test message at the end of the crawl. Firmware 8.0 only."><input type="checkbox" id="ipw"> IPAWS weekly test (1:00 PM Eastern, states only)</label></div>
 <div id="ipp" class="g" hidden><div class="row"><select id="ips" aria-label="IPAWS weekly test state or territory"></select><button class="bs" id="ipa">Add</button></div><div id="ipl" class="ffl"></div></div>
-<details class="g"><summary>Guided SAME alert builder</summary>
-<div class="row"><label for="buildOrg">Originator</label><select id="buildOrg"></select><input id="customOrg" maxlength="3" placeholder="Custom originator code" aria-label="Custom 3-letter originator code"><input id="customOrgName" maxlength="100" placeholder="Custom originator name" aria-label="Custom originator name"></div>
-<div class="row"><label for="buildEvent">Event</label><select id="buildEvent"></select><input id="customEvent" maxlength="3" placeholder="Custom event code" aria-label="Custom 3-character event code"><input id="customEventName" maxlength="100" placeholder="Custom event name" aria-label="Custom event name"></div>
-<div class="row"><label for="buildLoc">Locations (six-digit SAME codes)</label><input id="buildLoc" placeholder="051059, 024031" aria-label="SAME locations, comma separated"></div>
-<div class="row"><label for="buildDuration">Duration (HHMM)</label><input id="buildDuration" value="0030" maxlength="4" inputmode="numeric"><label for="buildIssue">Issue time (JJJHHMM UTC)</label><input id="buildIssue" maxlength="7" inputmode="numeric" placeholder="Current UTC if blank"></div>
-<div class="row"><label for="buildSender">Sender ID</label><input id="buildSender" maxlength="8" placeholder="Up to 8 characters"><button class="bv" id="buildHeader" type="button">Build header</button></div>
+<details class="alert-form"><summary>Guided SAME alert builder</summary>
+<div class="alert-fields">
+<div class="alert-field"><label for="buildOrg">Originator</label><select id="buildOrg"></select></div>
+<div class="alert-field"><label for="customOrg">Custom originator code (select Custom code above)</label><input type="text" id="customOrg" maxlength="3" placeholder="3 letters, e.g. XYZ"></div>
+<div class="alert-field"><label for="customOrgName">Custom originator name (optional)</label><input type="text" id="customOrgName" maxlength="100" placeholder="Originator name"></div>
+<div class="alert-field"><label for="buildEvent">Event</label><select id="buildEvent"></select></div>
+<div class="alert-field"><label for="customEvent">Custom event code (select Custom code above)</label><input type="text" id="customEvent" maxlength="3" placeholder="3 characters, e.g. ABC"></div>
+<div class="alert-field"><label for="customEventName">Custom event name (optional)</label><input type="text" id="customEventName" maxlength="100" placeholder="Event name"></div>
+<div class="alert-field"><label for="buildLoc">Locations (six-digit SAME codes)</label><input type="text" id="buildLoc" placeholder="051059, 024031"></div>
+<div class="alert-field"><label for="buildDuration">Duration (HHMM)</label><input type="text" id="buildDuration" value="0030" maxlength="4" inputmode="numeric"></div>
+<div class="alert-field"><label for="buildIssue">Issue time (JJJHHMM UTC)</label><input type="text" id="buildIssue" maxlength="7" inputmode="numeric" placeholder="Current UTC if blank"></div>
+<div class="alert-field"><label for="buildSender">Sender ID</label><input type="text" id="buildSender" maxlength="8" placeholder="Up to 8 characters"></div>
+<button class="bv" id="buildHeader" type="button">Build header</button>
 <div id="buildStatus" role="status" style="font-size:13px;color:#aaa">Builds a header for review; does not send it. Custom codes may not be recognized by other receivers. EAN and PEP remain blocked.</div>
-</details>
-<details class="g"><summary>Custom language and display text</summary>
+</div></details>
+<details class="alert-form"><summary>Custom language and display text</summary>
+<div class="alert-fields">
 <div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. This does not translate speech or change the SAME header.</div>
-<div class="row"><label for="customPageOrg">Page originator</label><input id="customPageOrg" maxlength="100"></div>
-<div class="row"><label for="customPageIssued">Page issued line</label><input id="customPageIssued" maxlength="100"></div>
-<div class="row"><label for="customPageEvent">Page event</label><input id="customPageEvent" maxlength="100"></div>
-<div class="row"><label for="customAlertText">Alert log text</label><textarea id="customAlertText" rows="2" style="width:100%"></textarea></div>
-<div class="row"><label for="customCrawlText">Crawl text</label><textarea id="customCrawlText" rows="2" style="width:100%"></textarea></div>
-<div class="row"><label><input type="checkbox" id="customTextEnabled"> Apply custom text to new alerts</label></div>
-</details>
+<div class="alert-field"><label for="customPageOrg">Page originator</label><input type="text" id="customPageOrg" maxlength="100"></div>
+<div class="alert-field"><label for="customPageIssued">Page issued line</label><input type="text" id="customPageIssued" maxlength="100"></div>
+<div class="alert-field"><label for="customPageEvent">Page event</label><input type="text" id="customPageEvent" maxlength="100"></div>
+<div class="alert-field"><label for="customAlertText">Alert log text</label><textarea id="customAlertText" rows="2"></textarea></div>
+<div class="alert-field"><label for="customCrawlText">Crawl text</label><textarea id="customCrawlText" rows="2"></textarea></div>
+<label class="alert-check"><input type="checkbox" id="customTextEnabled"> Apply custom text to new alerts</label>
+</div></details>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
 <div class="row"><input type="text" id="amf" readonly="" aria-label="Alert audio message" placeholder="No audio message loaded"></div>
