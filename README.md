@@ -45,3 +45,11 @@ In the encoder, open **Text-to-speech audio message**, enter text, choose a voic
 The voice list and synthesis use the remote EAS Tools toolkit service at Wags' Puzzle Space, not browser-local WASM voices. Text and the selected voice are sent to that third party. The service may be unavailable, limits users to 50 successful requests per day (reset at midnight Central), and may take up to 90 seconds. See the [TTS documentation](https://eas.tools/tts-docs.html) and [voice demos](https://eas.tools/demos.html). Imported or recorded audio remains available as an alternative.
 
 Device voices are also listed for speaker preview, where supported. Browser speech synthesis does not expose the generated audio to the app, so device-voice previews cannot be included in encoded alerts. The EAS Tools local WASM voices are not currently included.
+
+## Guided alerts and custom text
+
+Open **Guided SAME alert builder** to choose an originator and event, enter one or more known six-digit SAME locations, duration, UTC issue time (or leave it blank for now), and sender ID. **Build header** fills the existing header box for review; **OK!** encodes it. Custom originator and event codes must be three characters; optional names apply for the current session. The header box also accepts unknown three-character codes. Other receivers may not recognize invented codes. EAN events and EAN/PEP originators remain blocked.
+
+Under **Custom language and display text**, enter your own page, alert log, and crawl text and enable the checkbox to apply it to newly created non-EAN alerts. Blank fields retain the generated text. This is manual text, not automatic translation, and does not change the SAME header or spoken message. Some scripts may not render in the simulated display font. English and Spanish modes remain available. Clear the checkbox to return to the normal display.
+
+New TTS controls provide a fallback message on browsers missing the APIs they require; the rest of the application still requires a modern browser and compatibility with particular older versions is not guaranteed. The EAS Tools local WASM voices are not included yet.
