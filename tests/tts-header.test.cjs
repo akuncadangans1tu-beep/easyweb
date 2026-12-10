@@ -9,7 +9,7 @@ assert(start >= 0 && end > start);
 const elements = {'#ttsFromHeader': {}, '#sh': {value:'header'}, '#ttsStatus': {textContent:''}, '#ttsText': {value:''}};
 let parsed = {m:{evt:'RMT', id:'TEST'}}, confirm = true, formatCalls = 0;
 const ctx = {$: s=>elements[s], shParse:()=>parsed, times:()=>({iss:1,exp:2}),
-  e2t0:(m,a)=>{formatCalls++;assert.equal(m.evt,'RMT');assert.equal(a.exp,2);return '  Example alert  ';},
+  applyCustomPageFields:()=>{}, e2t0:(m,a)=>{formatCalls++;assert.equal(m.evt,'RMT');assert.equal(a.exp,2);return '  Example alert  ';},
   window:{confirm:()=>confirm}};
 vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
 elements['#ttsFromHeader'].onclick();
