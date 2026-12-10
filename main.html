@@ -46,6 +46,7 @@ input[type=text],input[type=number],input[type=password]{flex:1;min-width:0;heig
 .alert-form summary{cursor:pointer}.alert-fields{display:grid;gap:10px;margin-top:10px;min-width:0}
 .alert-field{display:grid;gap:4px;min-width:0}.alert-field input[type=text],.alert-field select,.alert-field textarea{width:100%;min-width:0}
 .alert-field textarea{min-height:70px;resize:vertical;background:#000;color:var(--ink);font:inherit;font-size:14px;border:2px solid var(--red);border-radius:8px;padding:8px 10px}
+.tts-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tts-actions .bs,.tts-actions .bv{width:auto;min-width:0;max-width:100%;padding:8px 12px}.alert-form audio{width:100%;max-width:100%}
 .alert-form .bv{width:auto;min-width:104px;padding:0 12px;justify-self:start}.alert-check{display:flex;gap:8px;align-items:center}
 [hidden]{display:none!important}
 #menu{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;background:var(--side)}
@@ -163,15 +164,20 @@ The fans for enjoying!</p>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
 <div class="row"><input type="text" id="amf" readonly="" aria-label="Alert audio message" placeholder="No audio message loaded"></div>
-<details class="g" id="ttsPanel"><summary>Text-to-speech audio message</summary>
-<div class="row"><label for="ttsText">Message text</label><textarea id="ttsText" rows="4" style="width:100%" placeholder="Enter the message to speak"></textarea></div>
-<div class="row"><label for="ttsVoice">Voice</label><select id="ttsVoice"><option value="">Loading voices…</option></select><button class="bs" id="ttsReload" type="button">Reload voices</button></div>
-<div class="row"><button class="bv" id="ttsGenerate" type="button">Generate speech</button><audio id="ttsPreview" controls hidden aria-label="Generated speech preview"></audio></div>
-<div class="row"><label for="deviceVoice">Device voice (preview only)</label><select id="deviceVoice"><option value="">No device voices available</option></select><button class="bs" id="deviceSpeak" type="button">Preview device voice</button><button class="bs" id="deviceStop" type="button">Stop</button></div>
-<div style="font-size:13px;color:#aaa">Device-voice preview plays through your speakers only; browsers do not provide the audio for encoding or recording into an alert. Use a generated remote voice or import audio for alerts.</div>
-<div id="ttsStatus" role="status" style="font-size:13px;color:#aaa;overflow-wrap:anywhere">Remote voices are provided by Wags' Puzzle Space. Your text is sent to that service. EMNet requires a complete ZCZC header.</div>
+<details class="alert-form" id="ttsPanel"><summary>Text-to-speech audio message</summary>
+<div class="alert-fields">
+<div class="alert-field"><label for="ttsText">Message text</label><textarea id="ttsText" rows="5" placeholder="Enter the message to speak"></textarea></div>
+<button class="bs" id="ttsFromHeader" type="button">Create text from SAME header</button>
+<div style="font-size:13px;color:#aaa">Creates editable announcement text from the header above; it does not send an alert or generate audio. EMNet requires the raw ZCZC header instead.</div>
+<div class="alert-field"><label for="ttsVoice">Remote voice</label><select id="ttsVoice"><option value="">Loading voices…</option></select></div>
+<div class="tts-actions"><button class="bs" id="ttsReload" type="button">Reload voices</button><button class="bv" id="ttsGenerate" type="button">Generate speech</button></div>
+<audio id="ttsPreview" controls hidden aria-label="Generated speech preview"></audio>
+<div id="ttsStatus" role="status" style="font-size:13px;color:#aaa;overflow-wrap:anywhere">Remote voices are provided by Wags' Puzzle Space. Your text is sent to that service.</div>
 <div style="font-size:13px;color:#aaa">Remote service: 50 successful requests per day; generation can take up to 90 seconds. <a href="https://eas.tools/tts-docs.html" target="_blank" rel="noopener noreferrer">Voice documentation</a> · <a href="https://eas.tools/demos.html" target="_blank" rel="noopener noreferrer">Voice demos</a></div>
-</details>
+<div class="alert-field"><label for="deviceVoice">Device voice (preview only)</label><select id="deviceVoice"><option value="">No device voices available</option></select></div>
+<div class="tts-actions"><button class="bs" id="deviceSpeak" type="button">Preview device voice</button><button class="bs" id="deviceStop" type="button">Stop</button></div>
+<div style="font-size:13px;color:#aaa">Device voices play through your speakers only; browsers do not provide their audio for encoding or recording into an alert. Use a generated remote voice or import audio for alerts.</div>
+</div></details>
 
 <input type="file" id="amfile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.aiff,.caf,.opus" hidden="">
 <div id="shl" style="font-size:13px;color:#aaa;margin:-4px 0 8px;overflow-wrap:anywhere"></div>
@@ -1054,6 +1060,14 @@ $("#amr").onclick=async()=>{
   alertRecorder.onstop=async()=>{const b=new Blob(alertChunks,{type:alertRecorder.mimeType||"audio/webm"});alertStream.getTracks().forEach(t=>t.stop());alertStream=null;await setAlertMessage(b,"Microphone recording")};
   alertRecorder.start();$("#amr").textContent="Stop recording";setNote("RECORDING AUDIO MESSAGE");
  }catch(err){if(alertStream)alertStream.getTracks().forEach(t=>t.stop());alertStream=null;setNote("MICROPHONE UNAVAILABLE")}
+};
+// Turn the validated SAME header into editable text without creating or transmitting an alert.
+$("#ttsFromHeader").onclick=()=>{
+ const result=shParse($("#sh").value),status=$("#ttsStatus"),field=$("#ttsText");
+ if(result.err){status.textContent="Cannot create text: "+(result.why||result.err);return}
+ if(field.value.trim()&&!window.confirm("Replace the current TTS message with text from the SAME header?"))return;
+ try{const m=result.m,t=times(m),info={iss:t.iss,exp:t.exp};field.value=e2t0(m,info,"").trim();status.textContent="Text created from the SAME header. Review or edit it before generating speech."}
+ catch(e){status.textContent="Could not create text from the header. Check your date and time settings."}
 };
 // Browser speechSynthesis can preview OS voices, but does not expose their PCM to Web Audio.
 function deviceVoices(){
