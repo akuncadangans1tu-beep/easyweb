@@ -53,3 +53,5 @@ Open **Guided SAME alert builder** to choose an originator and event, enter one 
 Under **Custom language and display text**, enter your own page, alert log, and crawl text and enable the checkbox to apply it to newly created non-EAN alerts. Blank fields retain the generated text. This is manual text, not automatic translation, and does not change the SAME header or spoken message. Some scripts may not render in the simulated display font. English and Spanish modes remain available. Clear the checkbox to return to the normal display.
 
 New TTS controls provide a fallback message on browsers missing the APIs they require; the rest of the application still requires a modern browser and compatibility with particular older versions is not guaranteed. The EAS Tools local WASM voices are not included yet.
+
+To start a spoken announcement from the SAME header, enter or build a valid header and select **Create text from SAME header** in the TTS panel. Review and edit the text before generating speech; this uses the current alert language and formatting settings and does not send an alert. For EMNet, use the raw ZCZC header as the speech text instead.
