@@ -67,3 +67,9 @@ When custom page fields are enabled, generated alert and crawl text uses those f
 Custom display text must be associated with an event code in **Apply only to event code**. Type a code or use **Use event from SAME header**, then enable custom text. It will be ignored for other event codes, so text from a previous tsunami alert cannot silently replace an RWT. Check the status and review the text whenever you change the target event: the app cannot determine whether free-form text actually describes that event.
 
 The checkboxes beside **Guided SAME alert builder** and **Custom language and display text** are mutually exclusive. Enabling either one turns the other off and disables its controls; both can also be off. The manual SAME header field remains available in either mode. To use custom text, choose its event code as described above.
+
+## Recording on older devices
+
+Before recording, choose **Recording quality → Light** to reduce processing and file size. This mode renders at approximately 30 fps while recording and saves video at up to 640 pixels wide (640×480 for 4:3, 640×360 for 16:9) at a lower video bitrate. Audio continues to be recorded. The preview keeps its selected resolution, but video, crawl and interlace/deinterlace motion may appear less smooth during recording. **Standard** retains the original 60 fps capture and current resolution. The choice is saved, applies to automatic recordings too, and cannot be changed during a recording.
+
+Light mode can reduce load but cannot guarantee smooth playback on every device. Lower the display resolution or turn off motion blur, luma smear and interlacing if it still lags. Keep the tab visible: browsers can throttle rendering in the background.
