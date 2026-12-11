@@ -43,7 +43,7 @@ input[type=text],input[type=number],input[type=password]{flex:1;min-width:0;heig
 @media(max-width:800px){.app{grid-template-columns:1fr}.side{min-height:0;border-left:0;border-top:4px solid var(--red);box-shadow:0 -6px 14px rgba(224,32,15,.45)}#cv{width:100%}}
 #about{min-height:100vh;display:flex;justify-content:center;padding:24px;background:var(--side)}.abw{width:min(640px,100%);display:grid;gap:14px;align-content:start;font-size:16px;line-height:1.45;overflow-wrap:anywhere}.abw p{margin:0}.abw a{color:#9cf}
 /* Stack the alert builder fields so they remain usable in the narrow sidebar. */
-.alert-form summary{cursor:pointer}.alert-fields{display:grid;gap:10px;margin-top:10px;min-width:0}
+.alert-form summary{cursor:pointer}.alert-form summary input[type=checkbox]{vertical-align:middle;margin:0 8px 0 0;width:16px;height:16px;accent-color:var(--red)}.mode-fields{border:0;padding:0;margin:10px 0 0;min-inline-size:0}.mode-fields:disabled{opacity:.55}.alert-fields{display:grid;gap:10px;margin-top:10px;min-width:0}
 .alert-field{display:grid;gap:4px;min-width:0}.alert-field input[type=text],.alert-field select,.alert-field textarea{width:100%;min-width:0}
 .alert-field textarea{min-height:70px;resize:vertical;background:#000;color:var(--ink);font:inherit;font-size:14px;border:2px solid var(--red);border-radius:8px;padding:8px 10px}
 .tts-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tts-actions .bs,.tts-actions .bv{width:auto;min-width:0;max-width:100%;padding:8px 12px}.alert-form audio{width:100%;max-width:100%}
@@ -138,8 +138,8 @@ The fans for enjoying!</p>
 <div id="arwl" hidden style="font-size:13px;color:#aaa;margin:-4px 0 8px;overflow-wrap:anywhere"></div>
 <div class="row" id="ipr" hidden><label style="display:flex;align-items:center;gap:8px;cursor:pointer" title="Simulates the IPAWS weekly test: an RWT at 1:00 PM Eastern to the states you pick, with the IPAWS OPEN test message at the end of the crawl. Firmware 8.0 only."><input type="checkbox" id="ipw"> IPAWS weekly test (1:00 PM Eastern, states only)</label></div>
 <div id="ipp" class="g" hidden><div class="row"><select id="ips" aria-label="IPAWS weekly test state or territory"></select><button class="bs" id="ipa">Add</button></div><div id="ipl" class="ffl"></div></div>
-<details class="alert-form"><summary>Guided SAME alert builder</summary>
-<div class="alert-fields">
+<details class="alert-form"><summary><input type="checkbox" id="builderEnabled" checked aria-label="Enable Guided SAME alert builder">Guided SAME alert builder</summary>
+<fieldset class="alert-fields mode-fields" id="builderFields" aria-label="Guided SAME alert builder controls">
 <div class="alert-field"><label for="buildOrg">Originator</label><select id="buildOrg"></select></div>
 <div class="alert-field"><label for="customOrg">Custom originator code (select Custom code above)</label><input type="text" id="customOrg" maxlength="3" placeholder="3 letters, e.g. XYZ"></div>
 <div class="alert-field"><label for="customOrgName">Custom originator name (optional)</label><input type="text" id="customOrgName" maxlength="100" placeholder="Originator name"></div>
@@ -154,9 +154,9 @@ The fans for enjoying!</p>
 <div class="alert-field"><label for="buildSender">Sender ID</label><input type="text" id="buildSender" maxlength="8" placeholder="Up to 8 characters"></div>
 <button class="bv" id="buildHeader" type="button">Build header</button>
 <div id="buildStatus" role="status" style="font-size:13px;color:#aaa">Builds a header for review; does not send it. Custom codes may not be recognized by other receivers. EAN and PEP remain blocked.</div>
-</div></details>
-<details class="alert-form"><summary>Custom language and display text</summary>
-<div class="alert-fields">
+</fieldset></details>
+<details class="alert-form"><summary><input type="checkbox" id="customTextEnabled" aria-label="Enable custom language and display text">Custom language and display text</summary>
+<fieldset class="alert-fields mode-fields" id="customTextFields" aria-label="Custom language and display text controls" disabled>
 <div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. Custom text applies only to the event code below. Page text is used in the generated message; custom log and crawl fields override it when filled. This does not change the SAME header.</div>
 <div class="alert-field"><label for="customPageOrg">Page originator</label><input type="text" id="customPageOrg" maxlength="100"></div>
 <div class="alert-field"><label for="customPageIssued">Page issued line</label><input type="text" id="customPageIssued" maxlength="100"></div>
@@ -164,9 +164,8 @@ The fans for enjoying!</p>
 <div class="alert-field"><label for="customAlertText">Alert log text</label><textarea id="customAlertText" rows="2"></textarea></div>
 <div class="alert-field"><label for="customCrawlText">Crawl text</label><textarea id="customCrawlText" rows="2"></textarea></div>
 <div class="alert-field"><label for="customTextEvent">Apply only to event code</label><input type="text" id="customTextEvent" maxlength="3" placeholder="e.g. RWT or TSW" autocomplete="off"><button type="button" class="bs" id="customTextUseHeader">Use event from SAME header</button></div>
-<label class="alert-check"><input type="checkbox" id="customTextEnabled"> Apply custom text to matching alerts</label>
 <div id="customTextStatus" role="status" style="font-size:13px;color:#aaa">Choose an event code to prevent custom text from appearing on a different alert.</div>
-</div></details>
+</fieldset></details>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
 <div class="row"><input type="text" id="amf" readonly="" aria-label="Alert audio message" placeholder="No audio message loaded"></div>
@@ -882,7 +881,19 @@ function customTextScopeStatus(){const code=$("#customTextEvent").value.trim().t
 }
 $("#customTextUseHeader").onclick=()=>{const parsed=shParse($("#sh").value);if(!parsed.m){$("#customTextStatus").textContent="Enter a valid SAME header first: "+(parsed.why||parsed.err);return}$("#customTextEvent").value=parsed.m.evt;customTextScopeStatus()};
 $("#customTextEvent").oninput=customTextScopeStatus;
-$("#customTextEnabled").onchange=customTextScopeStatus;
+// The two modes are mutually exclusive. Keep both switches usable so selecting
+// either one turns the other off; manual SAME header entry stays independent.
+function syncAlertModes(changed){
+ const builder=$("#builderEnabled"),custom=$("#customTextEnabled");
+ if(changed==="builder"&&builder.checked)custom.checked=false;
+ if(changed==="custom"&&custom.checked)builder.checked=false;
+ $("#builderFields").disabled=!builder.checked;
+ $("#customTextFields").disabled=!custom.checked;
+ customTextScopeStatus();
+}
+$("#builderEnabled").onchange=()=>syncAlertModes("builder");
+$("#customTextEnabled").onchange=()=>syncAlertModes("custom");
+["#builderEnabled","#customTextEnabled"].forEach(id=>$(id).addEventListener("click",e=>e.stopPropagation()));
 function mk(m,src,when){const a={m,src,when,scr:SCR,fid:++fidN,stamp:new Date().toISOString().replace(/[:.]/g,"-")};if(m.type==="ZCZC"){{const r2=csRaw(m.raw);if(r2!==m.raw){m.raw=r2;m.id=(r2.match(/-([^-]{1,8})-$/)||[])[1]||m.id}} // callsign override: blank = keep the sender ID from the header, filled = the new callsign replaces it
  a.ean=m.evt==="EAN";if(a.ean&&eanTestOn){a.eanTest=m.eanTest=true;eanTestOn=false;eanTestUi()} // EAN test message is one-shot: this EAN uses it, then the setting goes back to off
  const t=times(m);a.iss=t.iss;a.exp=t.exp;{const ls=esLang;esLang=false;a.sev=sev(e2t(m,a));esLang=ls}
@@ -1192,8 +1203,10 @@ function shParse(v,locationOverride){const t=v.trim().toUpperCase().replace(/\s+
  Object.keys(ENC).filter(k=>k!=="EAN").sort().forEach(k=>evt.add(new Option(k+" — "+ENC[k],k)));
  org.add(new Option("Custom code", "custom"));evt.add(new Option("Custom code", "custom"));org.value="EAS";evt.value="RMT";
 })();
+syncAlertModes();
 $("#buildLocMode").onchange=()=>{const custom=$("#buildLocMode").value==="custom";$("#knownLocFields").hidden=custom;$("#customLocFields").hidden=!custom};
 $("#buildHeader").onclick=()=>{
+ if(!$("#builderEnabled").checked)return;
  const status=$("#buildStatus"),org=($("#buildOrg").value==="custom"?$("#customOrg").value:$("#buildOrg").value).trim().toUpperCase(),event=($("#buildEvent").value==="custom"?$("#customEvent").value:$("#buildEvent").value).trim().toUpperCase();
  const customMode=$("#buildLocMode").value==="custom",customName=$("#customLocName").value.trim().replace(/\s+/g," "),customCode=$("#customLocCode").value.trim()||"000000",locs=customMode?[customCode]:$("#buildLoc").value.trim().split(/[\s,]+/).filter(Boolean),duration=$("#buildDuration").value.trim(),sender=$("#buildSender").value.trim().toUpperCase(),now=new Date(),day=Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())-Date.UTC(now.getUTCFullYear(),0,1))/86400000)+1;
  const pad=(n,w)=>String(n).padStart(w,"0"),issue=$("#buildIssue").value.trim()||pad(day,3)+pad(now.getUTCHours(),2)+pad(now.getUTCMinutes(),2);
