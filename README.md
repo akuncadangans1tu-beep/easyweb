@@ -59,3 +59,9 @@ To start a spoken announcement from the SAME header, enter or build a valid head
 For a fictional location, choose **Custom location name** in the guided builder. The name is used only in this browser session and is not transmitted. SAME headers always contain a six-digit location: leave the code blank to encode `000000` (all of the United States to receivers), or enter a six-digit custom code. Other receivers may treat it differently or reject it. Do not transmit test alerts over public airwaves.
 
 When custom page fields are enabled, generated alert and crawl text uses those fields too. Explicit custom log or crawl text takes precedence for its respective display. Long page fields are shortened on the simulated screen when necessary to avoid overlapping; the full log text is retained.
+
+### Manual RWT attention tone
+
+**Include attention tone in manual RWTs** adds an eight-second attention tone to RWTs sent with the manual RWT buttons or the SAME header encoder. It is on by default and is saved with the other settings. Turn it off for the original headers-and-EOM-only RWT. The manual RWT buttons do not include a loaded audio message; use the SAME header encoder to include one. Automatic RWTs are unchanged and remain tone-free. This simulator is for hobby use only; do not transmit its alert tones over public airwaves.
+
+Custom display text must be associated with an event code in **Apply only to event code**. Type a code or use **Use event from SAME header**, then enable custom text. It will be ignored for other event codes, so text from a previous tsunami alert cannot silently replace an RWT. Check the status and review the text whenever you change the target event: the app cannot determine whether free-form text actually describes that event.

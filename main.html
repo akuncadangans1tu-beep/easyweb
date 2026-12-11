@@ -128,6 +128,8 @@ The fans for enjoying!</p>
 <div class="row"><button class="bs" id="lasv">Save text</button></div>
 <div class="row"><select id="rwo" aria-label="RWT originator"><option value="EAS">EAS Participant</option><option value="CIV">Civil Authorities</option><option value="WXR">National Weather Service</option><option value="PEP">Primary Entry Point</option></select><button class="bv" id="rwt">Send RWT</button></div>
 <div class="row"><button class="bv" id="rwts">Short RWT</button></div>
+<div class="row"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="rwtAttention" checked> Include attention tone in manual RWTs</label></div>
+<div style="font-size:13px;color:#aaa">Applies to manual RWT buttons and RWT SAME headers. Turn off for a headers-and-EOM-only RWT. Automatic RWTs remain unchanged.</div>
 <div class="row"><input type="text" id="rwid" maxlength="8" placeholder="Call sign / sender ID (8 max)" aria-label="RWT call sign or sender ID, 8 characters maximum"></div>
 <div class="row"><input type="text" id="rwf" placeholder="FIPS codes, up to 10 (e.g. 51059, 24031)" aria-label="FIPS codes for the RWT header, up to 10"></div>
 <div id="rwfl" style="font-size:13px;color:#aaa;margin:-4px 0 8px"></div>
@@ -155,13 +157,15 @@ The fans for enjoying!</p>
 </div></details>
 <details class="alert-form"><summary>Custom language and display text</summary>
 <div class="alert-fields">
-<div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. Page text is used in the generated message; custom log and crawl fields override it when filled. This does not translate speech or change the SAME header.</div>
+<div style="font-size:13px;color:#aaa">Optional user-written text for newly created non-EAN alerts. Leave a field blank for its normal value. Custom text applies only to the event code below. Page text is used in the generated message; custom log and crawl fields override it when filled. This does not change the SAME header.</div>
 <div class="alert-field"><label for="customPageOrg">Page originator</label><input type="text" id="customPageOrg" maxlength="100"></div>
 <div class="alert-field"><label for="customPageIssued">Page issued line</label><input type="text" id="customPageIssued" maxlength="100"></div>
 <div class="alert-field"><label for="customPageEvent">Page event</label><input type="text" id="customPageEvent" maxlength="100"></div>
 <div class="alert-field"><label for="customAlertText">Alert log text</label><textarea id="customAlertText" rows="2"></textarea></div>
 <div class="alert-field"><label for="customCrawlText">Crawl text</label><textarea id="customCrawlText" rows="2"></textarea></div>
-<label class="alert-check"><input type="checkbox" id="customTextEnabled"> Apply custom text to new alerts</label>
+<div class="alert-field"><label for="customTextEvent">Apply only to event code</label><input type="text" id="customTextEvent" maxlength="3" placeholder="e.g. RWT or TSW" autocomplete="off"><button type="button" class="bs" id="customTextUseHeader">Use event from SAME header</button></div>
+<label class="alert-check"><input type="checkbox" id="customTextEnabled"> Apply custom text to matching alerts</label>
+<div id="customTextStatus" role="status" style="font-size:13px;color:#aaa">Choose an event code to prevent custom text from appearing on a different alert.</div>
 </div></details>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
@@ -865,10 +869,20 @@ function fit(){}
 $("#clearlogs").onclick=()=>{alerts.length=0;render();setNote("ALERT LOGS CLEARED")};
 function render(){$("#log").innerHTML=alerts.filter(a=>a.scr===SCR).map(a=>{const m=a.m;return m.type==="NNNN"?`<div class="e"><b>EOM</b> <small>${esc(a.when)} / ${esc(a.src)}</small></div>`:
  `<div class="e ${a.exp>new Date?"on":""}" style="border-left-color:${SEV[a.sev]}"><b>${m.evt}</b> ${esc(evN(m))}<br>${esc(a.text)}<br><small>${esc(a.when)} / ${esc(a.src)} ${m.laa?"":" / Until "+fmtT(a.exp)+" UTC"}</small>${a.held?`<div class="hd">Held: not in the FIPS filter<button class="bs" data-fwd="${a.fid}">Forward</button></div>`:a.fwd?`<div class="hd ok">Forwarded manually</div>`:""}${a.rec?`<audio controls src="${a.rec}"></audio><a download="EASyWEB-${m.evt}-${a.stamp}.wav" href="${a.rec}">Save recording</a>`:a.recording?" <small>recording...</small>":""}</div>`}).join("")}
+// Never apply text written for one event to another event's header or decoded alert.
+function customTextMatches(m){const code=$("#customTextEvent").value.trim().toUpperCase();return !!m&&m.evt!=="EAN"&&$("#customTextEnabled").checked&&/^[A-Z0-9]{3}$/.test(code)&&m.evt===code}
 function applyCustomPageFields(m){
- if(!m||m.evt==="EAN"||!$("#customTextEnabled").checked)return false;
+ if(!customTextMatches(m)){if(m){delete m.customPageOrg;delete m.customPageIssued;delete m.customPageEvent}return false}
  m.customPageOrg=$("#customPageOrg").value.trim();m.customPageIssued=$("#customPageIssued").value.trim();m.customPageEvent=$("#customPageEvent").value.trim();return true;
 }
+function customTextScopeStatus(){const code=$("#customTextEvent").value.trim().toUpperCase(),status=$("#customTextStatus");
+ if(!$("#customTextEnabled").checked){status.textContent="Custom text is off.";return}
+ if(!/^[A-Z0-9]{3}$/.test(code)){status.textContent="Enter a three-character event code, or use the event from the SAME header. Custom text is not active until then.";return}
+ const parsed=shParse($("#sh").value);status.textContent=parsed.m&&parsed.m.evt!==code?"Custom text is for "+code+"; it will not be used for the current "+parsed.m.evt+" header.":"Custom text applies only to "+code+" alerts. Review the text to ensure it matches the event.";
+}
+$("#customTextUseHeader").onclick=()=>{const parsed=shParse($("#sh").value);if(!parsed.m){$("#customTextStatus").textContent="Enter a valid SAME header first: "+(parsed.why||parsed.err);return}$("#customTextEvent").value=parsed.m.evt;customTextScopeStatus()};
+$("#customTextEvent").oninput=customTextScopeStatus;
+$("#customTextEnabled").onchange=customTextScopeStatus;
 function mk(m,src,when){const a={m,src,when,scr:SCR,fid:++fidN,stamp:new Date().toISOString().replace(/[:.]/g,"-")};if(m.type==="ZCZC"){{const r2=csRaw(m.raw);if(r2!==m.raw){m.raw=r2;m.id=(r2.match(/-([^-]{1,8})-$/)||[])[1]||m.id}} // callsign override: blank = keep the sender ID from the header, filled = the new callsign replaces it
  a.ean=m.evt==="EAN";if(a.ean&&eanTestOn){a.eanTest=m.eanTest=true;eanTestOn=false;eanTestUi()} // EAN test message is one-shot: this EAN uses it, then the setting goes back to off
  const t=times(m);a.iss=t.iss;a.exp=t.exp;{const ls=esLang;esLang=false;a.sev=sev(e2t(m,a));esLang=ls}
@@ -1040,7 +1054,7 @@ $("#mbl").onchange=e=>{blurOn=e.target.checked};
 $("#mbv").onchange=e=>{blurBg=e.target.checked};
 $("#ilc").onchange=e=>{ilOn=e.target.checked;ilFresh=true;const d=$("#ild");d.disabled=!ilOn;if(!ilOn&&d.checked){d.checked=false;ilDe=false}}; // deinterlacing only makes sense on an interlaced picture
 $("#ild").onchange=e=>{ilDe=e.target.checked&&ilOn;ilFresh=true;yFresh=true;if(ilDe)yBad=false};
-// Send RWT: the app encodes its own Required Weekly Test (3 SAME headers, 1 s, 3 EOM bursts; no attention tone, no message)
+// Send RWT: manual tests can include an attention tone; automatic RWTs remain headers and EOM only. Neither uses the loaded message.
 // FIPS converter: 5-digit state+county FIPS becomes the 6-digit SAME location code (leading 0 = whole county); a 6-digit SAME code is kept; 00000 = the whole United States
 function rwFips(){const v=$("#rwf").value.trim(),t=v?v.split(/[\s,;]+/).filter(Boolean):[],ok=[],bad=[];
  t.forEach(c=>{const l=/^\d{5}$/.test(c)?"0"+c:/^\d{6}$/.test(c)?c:null;if(!l||!D.SAME[l.slice(1)])bad.push(c);else if(!ok.includes(l))ok.push(l)});return{ok,bad,over:ok.length>10}}
@@ -1052,13 +1066,15 @@ const sendRwt=(short,auto)=>{if(eanBad($("#rwo").value,"RWT")){$("#shl").textCon
  const n=new Date,p=(v,w)=>String(v).padStart(w,"0"),org=$("#rwo").value,doy=Math.floor((Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())-Date.UTC(n.getUTCFullYear(),0,0))/864e5),
   jul=p(doy,3)+p(n.getUTCHours(),2)+p(n.getUTCMinutes(),2),raw=`ZCZC-${org}-RWT-${locs.join("-")}+0015-${jul}-${sid}-`,
   m={type:"ZCZC",raw,org,evt:"RWT",locs,dur:"0015",jul,id:sid},a=mkIp(m,"EASyWEB RWT",n.toLocaleTimeString(),auto&&auto.ip);
- if(short){const head=alertHead(m,esOn()),custom=$("#customTextEnabled").checked;if(!custom||!$("#customAlertText").value.trim())a.text=head;if(!custom||!$("#customCrawlText").value.trim())a.crawl=head;} // Short RWT: no locations, expiry or sender ID in the crawl; Send RWT keeps the full crawl
+ if(short){const head=alertHead(m,esOn()),custom=customTextMatches(m);if(!custom||!$("#customAlertText").value.trim())a.text=head;if(!custom||!$("#customCrawlText").value.trim())a.crawl=head;} // Short RWT: no locations, expiry or sender ID in the crawl; Send RWT keeps the full crawl
  const fs=48000,GAP=.86,parts=[],bu=[];let t=0;const add=(g,k)=>{if(k)bu.push({k,t,e:t+g.length/fs});parts.push({t,g});t+=g.length/fs};
  for(let i=0;i<3;i++){if(i)t+=GAP;add(genSame(raw,fs,.8),"H")}
  t+=1;
+ if(!auto&&$("#rwtAttention").checked){add(genDual(fs,8,.4),"A");t+=1}
  for(let i=0;i<3;i++){if(i)t+=GAP;add(genSame("NNNN",fs,.8),"E")}
  const x=new Float32Array(Math.ceil((t+1)*fs));parts.forEach(q=>x.set(q.g,Math.round(q.t*fs)));
- const url=wav([addPops(x,fs,bu)],fs);a.rec=url;a.att=[];{const ee=bu.filter(u=>u.k==="E");if(ee.length)a.eomT=Math.max(...ee.map(u=>u.e))}render();enqueuePlay(a,url)};
+ const span=k=>{const v=bu.filter(u=>u.k===k);return v.length?[Math.min(...v.map(u=>u.t)),Math.max(...v.map(u=>u.e))]:null};
+ const url=wav([addPops(x,fs,bu)],fs);a.rec=url;a.att=[];a.snd={H:span("H"),A:bu.filter(u=>u.k==="A").map(u=>[u.t,u.e]),M:null,E:span("E")};a.eomT=a.snd.E&&a.snd.E[1];render();enqueuePlay(a,url)};
 $("#rwt").onclick=()=>sendRwt(false);$("#rwts").onclick=()=>sendRwt(true);
 // Optional outgoing audio message: import a file or record from the microphone.
 let alertMsg=null,alertMsgName="",alertRecorder=null,alertStream=null,alertChunks=[],messageRevision=0;
@@ -1190,19 +1206,19 @@ $("#buildHeader").onclick=()=>{
  const on=$("#customOrgName").value.trim(),en=$("#customEventName").value.trim();
  if($("#buildOrg").value==="custom"&&on&&!D.ORGS[org])customOrigins[org]=on;
  if($("#buildEvent").value==="custom"&&en&&!ENC[event])customEvents[event]=(/^(a |an |the )/i.test(en)?"":art(en)+" ")+en;
- pendingLocation=customMode?{raw,code:customCode,label:customName}:null;$("#sh").value=raw;shLive();status.textContent=customMode&&customCode==="000000"?"Header ready. 000000 means all of the United States on the wire; your custom name is local only.":"Header ready. Review it, then press OK to encode.";
+ pendingLocation=customMode?{raw,code:customCode,label:customName}:null;$("#sh").value=raw;shLive();customTextScopeStatus();status.textContent=customMode&&customCode==="000000"?"Header ready. 000000 means all of the United States on the wire; your custom name is local only.":"Header ready. Review it, then press OK to encode.";
 };
 function shLive(){const r=shParse($("#sh").value),e=$("#shl"),v=$("#sh").value.trim();
  if(!v){e.textContent="";return}
  e.textContent=r.m?evN(r.m)+" / "+orgN(r.m)+" / "+r.m.locs.map(l=>locName(l,r.m)).join(" - "):(r.why||r.err)}
-$("#sh").oninput=shLive;
+$("#sh").oninput=()=>{shLive();customTextScopeStatus()};
 $("#shb").onclick=()=>{const r=shParse($("#sh").value);if(r.err){shLive();return setNote(r.err.slice(0,20))}
  if(playingA||cur||playQ.length||holdOn)return setNote("ALERT IN PROGRESS");
  const m=r.m;m.raw=csRaw(m.raw);m.id=(m.raw.match(/-([^-]{1,8})-$/)||[])[1]||m.id;ensure();const a=mk(m,"SAME header box",new Date().toLocaleTimeString());
  const fs=48000,GAP=.86,parts=[],bu=[],sp=[];let t=0;
  const add=(g,k)=>{if(k)bu.push({k,t,e:t+g.length/fs});parts.push({t,g});t+=g.length/fs};
  for(let i=0;i<3;i++){if(i)t+=GAP;add(genSame(m.raw,fs,.8),"H")}
- if(m.evt!=="RWT"){t+=1;const at=genDual(fs,8,.4);sp.push([t,t+8]);parts.push({t,g:at});t+=8}
+ if(m.evt!=="RWT"||$("#rwtAttention").checked){t+=1;const at=genDual(fs,8,.4);sp.push([t,t+8]);parts.push({t,g:at});t+=8}
  let msgSpan=null;
  if(alertMsg&&alertMsg.length){t+=.5;const processed=fxOn?easyFx(alertMsg,fs,fxNoise):alertMsg;const msg=Float32Array.from(processed,v=>v*.8),ms=t;parts.push({t,g:msg});t+=msg.length/fs;msgSpan=[ms,t];t+=.5}else t+=1;
  for(let i=0;i<3;i++){if(i)t+=GAP;add(genSame("NNNN",fs,.8),"E")}
@@ -1532,7 +1548,7 @@ $("#rwb").onclick=()=>{rwtBareOn=!rwtBareOn;$("#rwb").classList.toggle("off",!rw
 // Saved settings: stored in this browser (localStorage) whenever something changes or the page closes, and restored on load. Imported files (image, video, tune audio) cannot be saved.
 const SKEY="easyweb-settings-v1";let restoring=true,saveT=0;
 const rv=n=>{const e=document.querySelector("[name="+n+"]:checked");return e?e.value:null};
-function collect(){return{marFips,marZone,wideMode:widescreenMode,stretchMedia,md:rv("md"),cm:rv("cm"),spn:$("#spn").value,tuo:$("#tuo").checked,tuc:$("#tuc").value,mco:$("#mco").checked,hto:$("#hto").checked,c10:$("#c10").checked,pvo:$("#pvo").checked,mbl:$("#mbl").checked,mbs:$("#mbs").value,mbv:$("#mbv").checked,ilc:$("#ilc").checked,ild:$("#ild").checked,lsm:$("#lsm").value,mv:$("#mv").value,yr:$("#yr").value,tz:$("#tz").value,rwo:$("#rwo").value,rwid:$("#rwid").value,rwf:$("#rwf").value,sh:$("#sh").value,capt:$("#capt").value,capf:$("#capf").value,cape:capEnd,cust:cust?{text:cust.text,scroll:cust.scroll}:null,cgen,crawlBg,fxOn,fxNoise,fw,autoRec,ff:{on:ffOn,sel:ffSel},eomEnd:eomEndOn,rwb:rwtBareOn,es:esLang,bi:biLang,ar:{on:arOn,d:arDay,t:arTm,ip:ipOn,ips:ipSel},rws:rwSaved,evOff:[...evOff]}}
+function collect(){return{marFips,marZone,wideMode:widescreenMode,stretchMedia,md:rv("md"),cm:rv("cm"),spn:$("#spn").value,tuo:$("#tuo").checked,tuc:$("#tuc").value,mco:$("#mco").checked,hto:$("#hto").checked,c10:$("#c10").checked,pvo:$("#pvo").checked,mbl:$("#mbl").checked,mbs:$("#mbs").value,mbv:$("#mbv").checked,ilc:$("#ilc").checked,ild:$("#ild").checked,lsm:$("#lsm").value,mv:$("#mv").value,yr:$("#yr").value,tz:$("#tz").value,rwo:$("#rwo").value,rwtAttention:$("#rwtAttention").checked,rwid:$("#rwid").value,rwf:$("#rwf").value,sh:$("#sh").value,capt:$("#capt").value,capf:$("#capf").value,cape:capEnd,cust:cust?{text:cust.text,scroll:cust.scroll}:null,cgen,crawlBg,fxOn,fxNoise,fw,autoRec,ff:{on:ffOn,sel:ffSel},eomEnd:eomEndOn,rwb:rwtBareOn,es:esLang,bi:biLang,ar:{on:arOn,d:arDay,t:arTm,ip:ipOn,ips:ipSel},rws:rwSaved,evOff:[...evOff]}}
 function saveSet(){if(restoring)return;try{localStorage.setItem(SKEY,JSON.stringify(collect()))}catch(e){}}
 function saveSoon(){if(restoring)return;clearTimeout(saveT);saveT=setTimeout(saveSet,300)}
 function fire(e,t){e.dispatchEvent(new Event(t,{bubbles:true}))}
@@ -1545,7 +1561,7 @@ function restoreSet(){let d=null;try{d=JSON.parse(localStorage.getItem(SKEY)||"n
   if(typeof d.wideMode==="boolean"){widescreenMode=d.wideMode;$("#wideMode").checked=widescreenMode}
 
   ["md","cm"].forEach(n=>{if(d[n]){const r=document.querySelector("[name="+n+"][value=\""+d[n]+"\"]");if(r){r.checked=true;fire(r,"change")}}});
-  ["spn","tuo","tuc","mco","hto","c10","pvo","mbl","mbs","mbv","ilc","ild","lsm","mv","yr","tz","rwo","rwid","rwf","sh","capt","capf"].forEach(k=>setV("#"+k,d[k]));capFmt=$("#capf").value||"1";for(let i=0;i<3&&capEnd!==d.cape&&(d.cape==="id"||d.cape==="both");i++)$("#cape").click();
+  ["spn","tuo","tuc","mco","hto","c10","pvo","mbl","mbs","mbv","ilc","ild","lsm","mv","yr","tz","rwo","rwtAttention","rwid","rwf","sh","capt","capf"].forEach(k=>setV("#"+k,d[k]));capFmt=$("#capf").value||"1";for(let i=0;i<3&&capEnd!==d.cape&&(d.cape==="id"||d.cape==="both");i++)$("#cape").click();
   const click=(id,get,want)=>{for(let i=0;i<4&&get()!==want;i++)$(id).click()};
   if(d.es===true)esLang=true;if(d.bi===true)biLang=true;
   if(d.rws&&Array.isArray(d.rws.locs)&&typeof d.rws.sid==="string")rwSaved={locs:d.rws.locs.filter(l=>/^\d{6}$/.test(l)).slice(0,10),sid:d.rws.sid.slice(0,8)};
