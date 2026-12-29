@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('main.html','utf8'),i=html.indexOf('const VTEC_SAME='),j=html.indexOf('let awipsParsedText=',i);
-assert(i>=0&&j>i);const ctx={STN:{'51':'VA','24':'MD'},D:{SAME:{'51059':'Fairfax','51061':'Fauquier','51063':'Floyd','24031':'Montgomery','00000':'All'}}};vm.createContext(ctx);vm.runInContext(html.slice(i,j),ctx);
+assert(i>=0&&j>i);const ctx={STN:{'51':'VA','24':'MD','02':'AK'},D:{SAME:{'51059':'Fairfax','51061':'Fauquier','51063':'Floyd','24031':'Montgomery','02105':'Hoonah-Angoon','02282':'Yakutat','00000':'All'}}};vm.createContext(ctx);vm.runInContext(html.slice(i,j),ctx);
 const v='/O.NEW.KLWX.TO.W.0001.251228T1200Z-251228T1300Z/',parse=x=>ctx.parseAwips(x);
 let a=parse('WFO TEXT\nVAC059-061-063-MDC031-281300-\n'+v);assert.equal(a.event,'TOR');assert.deepEqual([...a.locs],['051059','051061','051063','024031']);assert.equal(a.unknown.length,0);
 a=parse('VAC059>061-281300-\n'+v);assert.deepEqual([...a.locs],['051059','051061']);assert.deepEqual([...a.unknown],['VAC060']);
@@ -19,7 +19,7 @@ a=parse(header+'VAC059-281300-\n/O.NEW.KLWX.TO.W.0001.251228T1200Z-000000T0000Z/
 a=parse('WUUS51 KLWX 321200\nVAC059-281300-\n'+v);assert.equal(a.issue,'');assert.equal(a.duration,null);
 a=parse('WUUS51 KLWX 281200\nWUUS51 KPHI 281200\nVAC059-281300-\n'+v);assert.equal(a.issue,'');assert.equal(a.sender,'KLWX');
 console.log('AWIPS: UGC, VTEC, WMO timestamps, durations and ambiguity verified');
-const elements={};for(const k of ['awipsDetails','awipsText','awipsParse','awipsBuild','awipsStatus','awipsEvent','awipsLoc','awipsIssue','awipsDuration','awipsSender','sh'])elements['#'+k]={value:'',textContent:''};
+const elements={};for(const k of ['awipsDetails','awipsText','awipsToTts','ttsText','ttsStatus','awipsParse','awipsBuild','awipsStatus','awipsEvent','awipsLoc','awipsIssue','awipsDuration','awipsSender','sh'])elements['#'+k]={value:'',textContent:''};
 Object.assign(ctx,{$:x=>elements[x],window:{confirm:()=>true},shParse:raw=>({m:{raw}}),shLive(){},customTextScopeStatus(){},pendingLocation:null});
 const handlersStart=html.indexOf('let awipsParsedText=',j),handlersEnd=html.indexOf('// Guided builder uses',handlersStart);assert(handlersStart>=j&&handlersEnd>handlersStart);vm.runInContext(html.slice(handlersStart,handlersEnd),ctx);
 elements['#awipsText'].value=header+'VAC059-281300-\n'+v;elements['#awipsParse'].onclick();
@@ -36,3 +36,26 @@ assert.doesNotMatch(html, /<details id="awipsDetails" open/);
 
 elements['#awipsText'].value=header+'VAC059-281300-\n'+v;ctx.window.confirm=()=>false;elements['#awipsParse'].onclick();assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');assert.match(elements['#awipsStatus'].textContent,/not replaced/);
 ctx.window.confirm=()=>true;ctx.shParse=()=>({err:'EAN ENCODING BLOCKED'});elements['#awipsParse'].onclick();assert.equal(elements['#awipsDetails'].open,true);assert.match(elements['#awipsStatus'].textContent,/EAN ENCODING BLOCKED/);assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');
+
+assert.match(html, /"02105":"Hoonah-Angoon Census Area, AK"/);
+const alaska=`WGAK81 PAJK 230500
+FLSAJK
+AKC105-282-230800-
+/O.NEW.PAJK.FL.W.0001.261223T0500Z-261223T0800Z/
+Hoonah-Angoon-Yakutat-
+800 PM AKST Tue Dec 22 2026
+
+The National Weather Service in Juneau has issued a Flood Warning.
+
+* Flooding is occurring in some areas.
+
+$$
+`;
+a=parse(alaska);assert.equal(a.event,'FLW');assert.deepEqual([...a.locs],['002105','002282']);assert.equal(a.issue,'2026-12-23T05:00');assert.equal(a.duration.value,'0300');
+assert.equal(ctx.awipsMessage(alaska),'The National Weather Service in Juneau has issued a Flood Warning.\n\n* Flooding is occurring in some areas.');
+assert.equal(ctx.awipsMessage('VAC059-281300-\n'+v+'\nNo recognizable date line.'),'');
+ctx.shParse=raw=>({m:{raw}});ctx.window.confirm=()=>true;elements['#sh'].value='';elements['#awipsText'].value=alaska;elements['#awipsToTts'].checked=true;elements['#ttsText'].value='';elements['#awipsParse'].onclick();
+assert.equal(elements['#sh'].value,'ZCZC-WXR-FLW-002105-002282+0300-3570500-PAJK-');assert.match(elements['#ttsText'].value,/Flood Warning/);assert.doesNotMatch(elements['#ttsText'].value,/AKC105|PAJK.FL|\$\$/);assert.match(elements['#awipsStatus'].textContent,/copied to TTS/);
+let confirmCalls=0;ctx.window.confirm=()=>{confirmCalls++;return false};elements['#ttsText'].value='Keep this';elements['#sh'].value='';elements['#awipsParse'].onclick();assert.equal(elements['#ttsText'].value,'Keep this');assert.equal(confirmCalls,1);
+elements['#awipsToTts'].checked=false;elements['#ttsText'].value='Original';elements['#sh'].value='';elements['#awipsParse'].onclick();assert.equal(elements['#ttsText'].value,'Original');
+console.log('AWIPS Alaska header and opt-in TTS message extraction verified');
