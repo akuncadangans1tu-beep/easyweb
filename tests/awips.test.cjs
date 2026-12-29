@@ -59,3 +59,10 @@ assert.equal(elements['#sh'].value,'ZCZC-WXR-FLW-002105-002282+0300-3570500-PAJK
 let confirmCalls=0;ctx.window.confirm=()=>{confirmCalls++;return false};elements['#ttsText'].value='Keep this';elements['#sh'].value='';elements['#awipsParse'].onclick();assert.equal(elements['#ttsText'].value,'Keep this');assert.equal(confirmCalls,1);
 elements['#awipsToTts'].checked=false;elements['#ttsText'].value='Original';elements['#sh'].value='';elements['#awipsParse'].onclick();assert.equal(elements['#ttsText'].value,'Original');
 console.log('AWIPS Alaska header and opt-in TTS message extraction verified');
+const sample=fs.readFileSync('tests/fixtures/awips-flood.txt','utf8');
+ctx.D.SAME['02130']='Ketchikan Gateway';ctx.D.SAME['02198']='Prince of Wales-Hyder';ctx.D.SAME['02220']='Sitka';ctx.D.SAME['02275']='Wrangell';
+a=parse(sample);assert.equal(a.event,'FLW');assert.deepEqual([...a.locs],['002105','002130','002198','002220','002275','002282']);assert.deepEqual([...a.unknown],[]);assert.equal(a.issue,'2001-12-23T05:00');assert.equal(a.duration.value,'0300');
+const body=ctx.awipsMessage(sample);assert.match(body,/THE NATIONAL WEATHER SERVICE IN JUNEAU HAS ISSUED A/);assert.match(body,/YOU DID NOT SELECT EITHER/);assert.match(body,/CAPE SPENCER/);assert.doesNotMatch(body,/LAT\.\.\.LON|5999 14389|WRANGELL AK-HOONAH/);
+ctx.window.confirm=()=>true;elements['#awipsToTts'].checked=true;elements['#ttsText'].value='';elements['#sh'].value='';elements['#awipsText'].value=sample;elements['#awipsParse'].onclick();assert.equal(elements['#sh'].value,'ZCZC-WXR-FLW-002105-002130-002198-002220-002275-002282+0300-3570500-PAJK-');assert.equal(elements['#ttsText'].value,body);assert.match(elements['#awipsStatus'].textContent,/placeholder or missing source\/event/);
+for(const key of ['02198','02275'])assert.match(html,new RegExp('"'+key+'":'));
+console.log('User-provided AWIPS flood bulletin converted, with placeholder warning');
