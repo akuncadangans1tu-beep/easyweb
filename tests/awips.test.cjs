@@ -19,14 +19,20 @@ a=parse(header+'VAC059-281300-\n/O.NEW.KLWX.TO.W.0001.251228T1200Z-000000T0000Z/
 a=parse('WUUS51 KLWX 321200\nVAC059-281300-\n'+v);assert.equal(a.issue,'');assert.equal(a.duration,null);
 a=parse('WUUS51 KLWX 281200\nWUUS51 KPHI 281200\nVAC059-281300-\n'+v);assert.equal(a.issue,'');assert.equal(a.sender,'KLWX');
 console.log('AWIPS: UGC, VTEC, WMO timestamps, durations and ambiguity verified');
-const elements={};for(const k of ['awipsText','awipsParse','awipsBuild','awipsStatus','awipsEvent','awipsLoc','awipsIssue','awipsDuration','awipsSender','sh'])elements['#'+k]={value:'',textContent:''};
+const elements={};for(const k of ['awipsDetails','awipsText','awipsParse','awipsBuild','awipsStatus','awipsEvent','awipsLoc','awipsIssue','awipsDuration','awipsSender','sh'])elements['#'+k]={value:'',textContent:''};
 Object.assign(ctx,{$:x=>elements[x],window:{confirm:()=>true},shParse:raw=>({m:{raw}}),shLive(){},customTextScopeStatus(){},pendingLocation:null});
 const handlersStart=html.indexOf('let awipsParsedText=',j),handlersEnd=html.indexOf('// Guided builder uses',handlersStart);assert(handlersStart>=j&&handlersEnd>handlersStart);vm.runInContext(html.slice(handlersStart,handlersEnd),ctx);
 elements['#awipsText'].value=header+'VAC059-281300-\n'+v;elements['#awipsParse'].onclick();
-assert.equal(elements['#awipsEvent'].value,'TOR');assert.equal(elements['#awipsLoc'].value,'051059');assert.equal(elements['#awipsIssue'].value,'2025-12-28T12:00');assert.equal(elements['#awipsDuration'].value,'0100');assert.equal(elements['#awipsSender'].value,'KLWX');assert.match(elements['#awipsStatus'].textContent,/verify or replace/);
+assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX-');assert.equal(elements['#awipsDetails'].open,false);assert.equal(elements['#awipsEvent'].value,'TOR');assert.equal(elements['#awipsLoc'].value,'051059');assert.equal(elements['#awipsIssue'].value,'2025-12-28T12:00');assert.equal(elements['#awipsDuration'].value,'0100');assert.equal(elements['#awipsSender'].value,'KLWX');assert.match(elements['#awipsStatus'].textContent,/verify or replace/);
 elements['#awipsIssue'].value='2025-12-28T12:00';elements['#awipsDuration'].value='0100';elements['#awipsSender'].value='KLWX/NWS';elements['#awipsBuild'].onclick();
 assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');
 elements['#awipsText'].value+='\nEDIT';elements['#awipsBuild'].onclick();assert.match(elements['#awipsStatus'].textContent,/Read the current bulletin/);
-elements['#awipsText'].value='VAC059-VAZ060-281300-\n'+v;elements['#awipsParse'].onclick();assert.equal(elements['#awipsLoc'].value,'');assert.match(elements['#awipsStatus'].textContent,/No partial locations/);
+elements['#awipsText'].value='VAC059-VAZ060-281300-\n'+v;elements['#awipsParse'].onclick();assert.equal(elements['#awipsLoc'].value,'');assert.equal(elements['#awipsDetails'].open,true);assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');assert.match(elements['#awipsStatus'].textContent,/No partial locations/);
 elements['#awipsText'].value='VAC059-281300-\n'+v.replace('.NEW.','.CAN.');elements['#awipsParse'].onclick();assert.equal(elements['#awipsEvent'].value,'');assert.match(elements['#awipsStatus'].textContent,/Only operational NEW/);
 console.log('AWIPS draft workflow validates user input and never encodes automatically');
+
+assert.match(html, /<details id="awipsDetails"><summary>Review or edit extracted fields<\/summary>/);
+assert.doesNotMatch(html, /<details id="awipsDetails" open/);
+
+elements['#awipsText'].value=header+'VAC059-281300-\n'+v;ctx.window.confirm=()=>false;elements['#awipsParse'].onclick();assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');assert.match(elements['#awipsStatus'].textContent,/not replaced/);
+ctx.window.confirm=()=>true;ctx.shParse=()=>({err:'EAN ENCODING BLOCKED'});elements['#awipsParse'].onclick();assert.equal(elements['#awipsDetails'].open,true);assert.match(elements['#awipsStatus'].textContent,/EAN ENCODING BLOCKED/);assert.equal(elements['#sh'].value,'ZCZC-WXR-TOR-051059+0100-3621200-KLWX/NWS-');
