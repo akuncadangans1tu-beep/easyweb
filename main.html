@@ -178,7 +178,7 @@ The fans for enjoying!</p>
 <div class="alert-field"><label for="awipsIssue">Bulletin issue time (UTC)</label><input type="datetime-local" id="awipsIssue" aria-describedby="awipsHint"></div>
 <div class="alert-field"><label for="awipsDuration">SAME duration (HHMM)</label><input type="text" id="awipsDuration" maxlength="4" inputmode="numeric" placeholder="e.g. 0030"></div>
 <div class="alert-field"><label for="awipsSender">Sender ID (1–8 characters)</label><input type="text" id="awipsSender" maxlength="8" placeholder="Enter sender ID"></div>
-<div id="awipsHint" style="font-size:13px;color:#aaa">Enter the actual bulletin issue time in UTC and a suitable SAME duration. VTEC start time and UGC product expiry are not the bulletin issue time. NWS zones cannot be assumed to equal counties.</div>
+<div id="awipsHint" style="font-size:13px;color:#aaa">The app suggests fields from the bulletin where possible. Review each value; the WMO station is not necessarily the SAME sender ID. NWS zones cannot be assumed to equal counties. Missing or ambiguous fields must be entered manually.</div>
 <button type="button" class="bv" id="awipsBuild">Create header for review</button>
 <div id="awipsStatus" role="status" style="font-size:13px;color:#aaa;white-space:pre-wrap;overflow-wrap:anywhere">Only operational NEW P-VTEC is accepted. Multiple VTEC segments must be pasted separately.</div>
 </div></details>
@@ -1228,6 +1228,31 @@ function shParse(v,locationOverride){const t=v.trim().toUpperCase().replace(/\s+
 // Guided builder uses the same validation and EAN/PEP safeguards as the header box.
 // Parse one P-VTEC segment; never infer SAME locations from zone UGCs.
 const VTEC_SAME={"TO.W":"TOR","TO.A":"TOA","SV.W":"SVR","SV.A":"SVA","FF.W":"FFW","FF.A":"FFA","FF.S":"FFS","FL.W":"FLW","FL.A":"FLA","FL.S":"FLS","MA.W":"SMW","WS.W":"WSW","WS.A":"WSA","BZ.W":"BZW","HW.W":"HWW","HW.A":"HWA","HU.W":"HUW","HU.A":"HUA","TR.W":"TRW","TR.A":"TRA","TS.W":"TSW","TS.A":"TSA","DS.W":"DSW"};
+// P-VTEC gives a full UTC date; a WMO heading supplies only DDHHMM.
+// Resolve the month/year only when the WMO time is near a valid VTEC time.
+function awipsVtecDate(value){
+ if(!/^\d{6}T\d{4}Z$/.test(value)||value==="000000T0000Z")return null;
+ const year=2000+ +value.slice(0,2),month=+value.slice(2,4),day=+value.slice(4,6),hour=+value.slice(7,9),minute=+value.slice(9,11),date=new Date(Date.UTC(year,month-1,day,hour,minute));
+ return date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day&&hour<24&&minute<60?date:null;
+}
+function awipsWmoTime(ddhhmm,anchor){
+ if(!anchor||!/^\d{6}$/.test(ddhhmm))return null;
+ const day=+ddhhmm.slice(0,2),hour=+ddhhmm.slice(2,4),minute=+ddhhmm.slice(4,6);if(day<1||day>31||hour>23||minute>59)return null;
+ const candidates=[];for(let shift=-1;shift<=1;shift++){
+  const first=new Date(Date.UTC(anchor.getUTCFullYear(),anchor.getUTCMonth()+shift,1));
+  const date=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth(),day,hour,minute));
+  if(date.getUTCMonth()===first.getUTCMonth())candidates.push(date);
+ }
+ candidates.sort((a,b)=>Math.abs(a-anchor)-Math.abs(b-anchor));
+ return candidates.length&&Math.abs(candidates[0]-anchor)<=15*86400000?candidates[0]:null;
+}
+function awipsDuration(issue,end){
+ if(!issue||!end)return null;const minutes=(end-issue)/60000;if(!Number.isFinite(minutes)||minutes<=0)return null;
+ // Round upward to a representable SAME purge time; don't shorten validity.
+ const choices=[];for(let n=15;n<=60;n+=15)choices.push(n);for(let n=90;n<=360;n+=30)choices.push(n);for(let n=420;n<=5940;n+=60)choices.push(n);
+ const rounded=choices.find(n=>n>=minutes);if(!rounded)return null;
+ return{value:String(Math.floor(rounded/60)).padStart(2,"0")+String(rounded%60).padStart(2,"0"),rounded:rounded!==minutes,minutes};
+}
 function parseAwips(input){
  const text=String(input||"").toUpperCase().replace(/\r/g,""),vtecs=[...text.matchAll(/\/([OTEX])\.([A-Z]{3})\.([A-Z0-9]{4})\.([A-Z]{2})\.([A-Z])\.(\d{4})\.(\d{6}T\d{4}Z)-(\d{6}T\d{4}Z)\//g)];
  if(vtecs.length!==1)throw new Error(vtecs.length?"Multiple P-VTEC lines found. Paste one UGC/VTEC segment only.":"No supported P-VTEC line found.");
@@ -1243,14 +1268,16 @@ function parseAwips(input){
   const start=+m[3],end=m[4]?+m[4]:start;if(end<start||end-start>999)throw new Error("Invalid UGC range: "+token);
   for(let n=start;n<=end;n++){const code="0"+reverse[state]+String(n).padStart(3,"0");if(!D.SAME[code.slice(1)])unknown.push(state+"C"+String(n).padStart(3,"0"));else if(!locs.includes(code))locs.push(code)}
  }
- return{event:VTEC_SAME[v[4]+"."+v[5]]||"",phenomenon:v[4]+"."+v[5],office:v[3],start:v[7],end:v[8],locs,unknown};
+ const headings=[...before.matchAll(/(?:^|\n)\s*[A-Z]{4}\d{2}\s+([A-Z]{4})\s+(\d{6})(?:\s+[A-Z]{3})?\s*(?=\n|$)/g)];
+ const heading=headings.length===1?headings[0]:null,begin=awipsVtecDate(v[7]),end=awipsVtecDate(v[8]),issue=heading?awipsWmoTime(heading[2],begin||end):null,duration=awipsDuration(issue,end);
+ return{event:VTEC_SAME[v[4]+"."+v[5]]||"",phenomenon:v[4]+"."+v[5],office:v[3],start:v[7],end:v[8],locs,unknown,issue:issue?issue.toISOString().slice(0,16):"",duration,sender:heading?heading[1]:v[3],senderSource:heading?"WMO heading":"VTEC office"};
 }
 let awipsParsedText=null;
 $("#awipsParse").onclick=()=>{
  awipsParsedText=null;const status=$("#awipsStatus");try{const result=parseAwips($("#awipsText").value);
   awipsParsedText=$("#awipsText").value;$("#awipsEvent").value=result.event;$("#awipsLoc").value=result.unknown.length?"":result.locs.join(", ");
-  $("#awipsIssue").value="";$("#awipsDuration").value="";$("#awipsSender").value="";
-  status.textContent="VTEC "+result.phenomenon+" / "+result.office+"; event start "+result.start+", end "+result.end+". "+(result.event?"Suggested SAME event "+result.event+"; verify it.":"No event mapping: enter a SAME event manually.")+(result.unknown.length?" Locations need manual entry; unmapped UGC: "+result.unknown.join(", ")+". No partial locations were retained.":" Verify the suggested county locations.")+" Enter UTC issue time, duration and sender ID.";
+  $("#awipsIssue").value=result.issue;$("#awipsDuration").value=result.duration?result.duration.value:"";$("#awipsSender").value=result.sender;
+  status.textContent="VTEC "+result.phenomenon+" / "+result.office+"; event start "+result.start+", end "+result.end+". "+(result.event?"Suggested SAME event "+result.event+"; verify it.":"No event mapping: enter a SAME event manually.")+(result.unknown.length?" Locations need manual entry; unmapped UGC: "+result.unknown.join(", ")+". No partial locations were retained.":" Verify the suggested county locations.")+(result.issue?" UTC issue time inferred from WMO heading and VTEC date; verify month and year.":" Issue time unavailable or ambiguous: enter it manually.")+(result.duration?" Suggested duration "+result.duration.value+(result.duration.rounded?" (rounded up from "+result.duration.minutes+" minutes)":"")+"; verify it.":" Duration unavailable: enter it manually.")+" Sender suggested from "+result.senderSource+" ("+result.sender+"); verify or replace with the actual SAME sender ID.";
  }catch(e){$("#awipsEvent").value="";$("#awipsLoc").value="";$("#awipsIssue").value="";$("#awipsDuration").value="";$("#awipsSender").value="";status.textContent="Cannot read bulletin: "+e.message}
 };
 $("#awipsBuild").onclick=()=>{
