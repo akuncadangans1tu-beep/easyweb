@@ -172,14 +172,16 @@ The fans for enjoying!</p>
 <div class="alert-fields">
 <div style="font-size:13px;color:#aaa">Paste one bulletin segment with its UGC and primary VTEC. This prepares a draft only; it does not send or encode an alert. Check every field. Hobby use only—never transmit alert tones over public airwaves.</div>
 <div class="alert-field"><label for="awipsText">AWIPS bulletin text</label><textarea id="awipsText" rows="7" placeholder="Paste the UGC and /O.NEW.../ VTEC segment here"></textarea></div>
-<button type="button" class="bs" id="awipsParse">Read bulletin</button>
+<button type="button" class="bs" id="awipsParse">Create header from bulletin</button>
+<details id="awipsDetails"><summary>Review or edit extracted fields</summary>
 <div class="alert-field"><label for="awipsEvent">SAME event code</label><input type="text" id="awipsEvent" maxlength="3" placeholder="Review event code"></div>
 <div class="alert-field"><label for="awipsLoc">SAME locations (six-digit codes)</label><input type="text" id="awipsLoc" placeholder="Review county codes or enter manually"></div>
 <div class="alert-field"><label for="awipsIssue">Bulletin issue time (UTC)</label><input type="datetime-local" id="awipsIssue" aria-describedby="awipsHint"></div>
 <div class="alert-field"><label for="awipsDuration">SAME duration (HHMM)</label><input type="text" id="awipsDuration" maxlength="4" inputmode="numeric" placeholder="e.g. 0030"></div>
 <div class="alert-field"><label for="awipsSender">Sender ID (1–8 characters)</label><input type="text" id="awipsSender" maxlength="8" placeholder="Enter sender ID"></div>
 <div id="awipsHint" style="font-size:13px;color:#aaa">The app suggests fields from the bulletin where possible. Review each value; the WMO station is not necessarily the SAME sender ID. NWS zones cannot be assumed to equal counties. Missing or ambiguous fields must be entered manually.</div>
-<button type="button" class="bv" id="awipsBuild">Create header for review</button>
+<button type="button" class="bv" id="awipsBuild">Update header from these fields</button>
+</details>
 <div id="awipsStatus" role="status" style="font-size:13px;color:#aaa;white-space:pre-wrap;overflow-wrap:anywhere">Only operational NEW P-VTEC is accepted. Multiple VTEC segments must be pasted separately.</div>
 </div></details>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
@@ -1278,9 +1280,14 @@ $("#awipsParse").onclick=()=>{
   awipsParsedText=$("#awipsText").value;$("#awipsEvent").value=result.event;$("#awipsLoc").value=result.unknown.length?"":result.locs.join(", ");
   $("#awipsIssue").value=result.issue;$("#awipsDuration").value=result.duration?result.duration.value:"";$("#awipsSender").value=result.sender;
   status.textContent="VTEC "+result.phenomenon+" / "+result.office+"; event start "+result.start+", end "+result.end+". "+(result.event?"Suggested SAME event "+result.event+"; verify it.":"No event mapping: enter a SAME event manually.")+(result.unknown.length?" Locations need manual entry; unmapped UGC: "+result.unknown.join(", ")+". No partial locations were retained.":" Verify the suggested county locations.")+(result.issue?" UTC issue time inferred from WMO heading and VTEC date; verify month and year.":" Issue time unavailable or ambiguous: enter it manually.")+(result.duration?" Suggested duration "+result.duration.value+(result.duration.rounded?" (rounded up from "+result.duration.minutes+" minutes)":"")+"; verify it.":" Duration unavailable: enter it manually.")+" Sender suggested from "+result.senderSource+" ("+result.sender+"); verify or replace with the actual SAME sender ID.";
+  const notes=status.textContent;
+  if(result.event&&result.locs.length&&!result.unknown.length&&result.issue&&result.duration&&result.sender){
+   if(buildAwipsHeader()){status.textContent="Draft created in SAME header box. Review it before encoding. "+notes;$("#awipsDetails").open=false}
+   else if(status.textContent!==notes)$("#awipsDetails").open=true;
+  }else{$("#awipsDetails").open=true;status.textContent="No new header created; enter missing information in Review or edit extracted fields. "+notes}
  }catch(e){$("#awipsEvent").value="";$("#awipsLoc").value="";$("#awipsIssue").value="";$("#awipsDuration").value="";$("#awipsSender").value="";status.textContent="Cannot read bulletin: "+e.message}
 };
-$("#awipsBuild").onclick=()=>{
+function buildAwipsHeader(){
  const status=$("#awipsStatus"),event=$("#awipsEvent").value.trim().toUpperCase(),locs=$("#awipsLoc").value.trim().split(/[\s,]+/).filter(Boolean),issue=$("#awipsIssue").value.trim(),duration=$("#awipsDuration").value.trim(),sender=$("#awipsSender").value.trim().toUpperCase();
  if(awipsParsedText===null||$("#awipsText").value!==awipsParsedText){status.textContent="Read the current bulletin before creating a header.";return}
  if(!/^[A-Z0-9]{3}$/.test(event)){status.textContent="Enter a three-character SAME event.";return}
@@ -1292,9 +1299,10 @@ $("#awipsBuild").onclick=()=>{
  const day=Math.floor((Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),dt.getUTCDate())-Date.UTC(dt.getUTCFullYear(),0,1))/86400000)+1,pad=(n,w)=>String(n).padStart(w,"0"),jul=pad(day,3)+pad(dt.getUTCHours(),2)+pad(dt.getUTCMinutes(),2);
  const raw="ZCZC-WXR-"+event+"-"+locs.join("-")+"+"+duration+"-"+jul+"-"+sender+"-",result=shParse(raw);
  if(result.err){status.textContent=result.why||result.err;return}
- if($("#sh").value.trim()&&!window.confirm("Replace the existing SAME header with this draft?"))return;
- pendingLocation=null;$("#sh").value=raw;shLive();customTextScopeStatus();status.textContent="Draft placed in SAME header box. Review every field; press OK only when ready to encode.";
-};
+ if($("#sh").value.trim()&&!window.confirm("Replace the existing SAME header with this draft?")){status.textContent="Existing header was not replaced.";return}
+ pendingLocation=null;$("#sh").value=raw;shLive();customTextScopeStatus();status.textContent="Draft placed in SAME header box. Review every field; press OK only when ready to encode.";return true;
+}
+$("#awipsBuild").onclick=buildAwipsHeader;
 // Guided builder uses the same validation and EAN/PEP safeguards as the header box.
 (function initBuilder(){
  const org=$("#buildOrg"),evt=$("#buildEvent");
