@@ -168,6 +168,20 @@ The fans for enjoying!</p>
 <div class="alert-field"><label for="customTextEvent">Apply only to event code</label><input type="text" id="customTextEvent" maxlength="3" placeholder="e.g. RWT or TSW" autocomplete="off"><button type="button" class="bs" id="customTextUseHeader">Use event from SAME header</button></div>
 <div id="customTextStatus" role="status" style="font-size:13px;color:#aaa">Choose an event code to prevent custom text from appearing on a different alert.</div>
 </fieldset></details>
+<details class="alert-form"><summary>Import VTEC / AWIPS bulletin</summary>
+<div class="alert-fields">
+<div style="font-size:13px;color:#aaa">Paste one bulletin segment with its UGC and primary VTEC. This prepares a draft only; it does not send or encode an alert. Check every field. Hobby use only—never transmit alert tones over public airwaves.</div>
+<div class="alert-field"><label for="awipsText">AWIPS bulletin text</label><textarea id="awipsText" rows="7" placeholder="Paste the UGC and /O.NEW.../ VTEC segment here"></textarea></div>
+<button type="button" class="bs" id="awipsParse">Read bulletin</button>
+<div class="alert-field"><label for="awipsEvent">SAME event code</label><input type="text" id="awipsEvent" maxlength="3" placeholder="Review event code"></div>
+<div class="alert-field"><label for="awipsLoc">SAME locations (six-digit codes)</label><input type="text" id="awipsLoc" placeholder="Review county codes or enter manually"></div>
+<div class="alert-field"><label for="awipsIssue">Bulletin issue time (UTC)</label><input type="datetime-local" id="awipsIssue" aria-describedby="awipsHint"></div>
+<div class="alert-field"><label for="awipsDuration">SAME duration (HHMM)</label><input type="text" id="awipsDuration" maxlength="4" inputmode="numeric" placeholder="e.g. 0030"></div>
+<div class="alert-field"><label for="awipsSender">Sender ID (1–8 characters)</label><input type="text" id="awipsSender" maxlength="8" placeholder="Enter sender ID"></div>
+<div id="awipsHint" style="font-size:13px;color:#aaa">Enter the actual bulletin issue time in UTC and a suitable SAME duration. VTEC start time and UGC product expiry are not the bulletin issue time. NWS zones cannot be assumed to equal counties.</div>
+<button type="button" class="bv" id="awipsBuild">Create header for review</button>
+<div id="awipsStatus" role="status" style="font-size:13px;color:#aaa;white-space:pre-wrap;overflow-wrap:anywhere">Only operational NEW P-VTEC is accepted. Multiple VTEC segments must be pasted separately.</div>
+</div></details>
 <div class="row"><input type="text" id="sh" spellcheck="false" autocomplete="off" placeholder="Type a full SAME header: ZCZC-WXR-TOR-051059+0030-3051523-KLWX/NWS-" aria-label="SAME header encoder and decoder"><button class="bs" id="shb">OK!</button></div>
 <div class="row"><button class="bv" id="ami">Import audio message</button><button class="bv" id="amr">Record microphone</button><button class="bs" id="amc">Clear</button></div>
 <div class="row"><input type="text" id="amf" readonly="" aria-label="Alert audio message" placeholder="No audio message loaded"></div>
@@ -1211,6 +1225,49 @@ function shParse(v,locationOverride){const t=v.trim().toUpperCase().replace(/\s+
  const du=m[4],hh=+du.slice(0,2),mm=+du.slice(2);if(mm>59)return{err:"BAD DURATION"};
  const j=+m[5].slice(0,3),h=+m[5].slice(3,5),mi=+m[5].slice(5);if(j<1||j>366||h>23||mi>59)return{err:"BAD ISSUE TIME"};
  const id=m[6].padEnd(8," "),labels=custom&&locs.includes(custom.code)?{[custom.code]:custom.label}:null;return{m:{customLocationLabels:labels,type:"ZCZC",raw:`ZCZC-${m[1]}-${m[2]}${m[3]}+${m[4]}-${m[5]}-${id}-`,org:m[1],evt:m[2],locs,dur:du,jul:m[5],id}}}
+// Guided builder uses the same validation and EAN/PEP safeguards as the header box.
+// Parse one P-VTEC segment; never infer SAME locations from zone UGCs.
+const VTEC_SAME={"TO.W":"TOR","TO.A":"TOA","SV.W":"SVR","SV.A":"SVA","FF.W":"FFW","FF.A":"FFA","FF.S":"FFS","FL.W":"FLW","FL.A":"FLA","FL.S":"FLS","MA.W":"SMW","WS.W":"WSW","WS.A":"WSA","BZ.W":"BZW","HW.W":"HWW","HW.A":"HWA","HU.W":"HUW","HU.A":"HUA","TR.W":"TRW","TR.A":"TRA","TS.W":"TSW","TS.A":"TSA","DS.W":"DSW"};
+function parseAwips(input){
+ const text=String(input||"").toUpperCase().replace(/\r/g,""),vtecs=[...text.matchAll(/\/([OTEX])\.([A-Z]{3})\.([A-Z0-9]{4})\.([A-Z]{2})\.([A-Z])\.(\d{4})\.(\d{6}T\d{4}Z)-(\d{6}T\d{4}Z)\//g)];
+ if(vtecs.length!==1)throw new Error(vtecs.length?"Multiple P-VTEC lines found. Paste one UGC/VTEC segment only.":"No supported P-VTEC line found.");
+ const v=vtecs[0];if(v[1]!=="O"||v[2]!=="NEW")throw new Error("Only operational NEW VTEC can be drafted. Other actions or test products require manual review.");
+ const before=text.slice(0,v.index),ugcMatches=[...before.matchAll(/(?:^|\n)([A-Z]{2}[CZ](?:\d{3}|ALL)(?:>\d{3})?-(?:\s*(?:(?:[A-Z]{2}[CZ])?(?:\d{3}|ALL)(?:>\d{3})?-))*\s*\d{6}-)/g)];
+ if(!ugcMatches.length)throw new Error("No complete UGC found before the VTEC line. Include its UGC and expiration.");
+ const ugc=ugcMatches[ugcMatches.length-1];if(before.slice(ugc.index+ugc[0].length).trim())throw new Error("UGC is not immediately followed by this VTEC. Paste one complete segment.");
+ const block=ugc[1].replace(/\s/g,""),tokens=block.split("-").filter(Boolean);tokens.pop();
+ const reverse={};Object.keys(STN).forEach(k=>{reverse[STN[k]]=k});let state="",kind="",locs=[],unknown=[];
+ for(const token of tokens){const m=token.match(/^(?:([A-Z]{2})([CZ]))?(\d{3}|ALL)(?:>(\d{3}))?$/);if(!m)throw new Error("Unsupported UGC: "+token);
+  if(m[1]){state=m[1];kind=m[2]}if(!state)throw new Error("UGC state is missing.");
+  if(kind!=="C"||!reverse[state]||m[3]==="ALL"){unknown.push((state||"")+kind+m[3]+(m[4]?">"+m[4]:""));continue}
+  const start=+m[3],end=m[4]?+m[4]:start;if(end<start||end-start>999)throw new Error("Invalid UGC range: "+token);
+  for(let n=start;n<=end;n++){const code="0"+reverse[state]+String(n).padStart(3,"0");if(!D.SAME[code.slice(1)])unknown.push(state+"C"+String(n).padStart(3,"0"));else if(!locs.includes(code))locs.push(code)}
+ }
+ return{event:VTEC_SAME[v[4]+"."+v[5]]||"",phenomenon:v[4]+"."+v[5],office:v[3],start:v[7],end:v[8],locs,unknown};
+}
+let awipsParsedText=null;
+$("#awipsParse").onclick=()=>{
+ awipsParsedText=null;const status=$("#awipsStatus");try{const result=parseAwips($("#awipsText").value);
+  awipsParsedText=$("#awipsText").value;$("#awipsEvent").value=result.event;$("#awipsLoc").value=result.unknown.length?"":result.locs.join(", ");
+  $("#awipsIssue").value="";$("#awipsDuration").value="";$("#awipsSender").value="";
+  status.textContent="VTEC "+result.phenomenon+" / "+result.office+"; event start "+result.start+", end "+result.end+". "+(result.event?"Suggested SAME event "+result.event+"; verify it.":"No event mapping: enter a SAME event manually.")+(result.unknown.length?" Locations need manual entry; unmapped UGC: "+result.unknown.join(", ")+". No partial locations were retained.":" Verify the suggested county locations.")+" Enter UTC issue time, duration and sender ID.";
+ }catch(e){$("#awipsEvent").value="";$("#awipsLoc").value="";$("#awipsIssue").value="";$("#awipsDuration").value="";$("#awipsSender").value="";status.textContent="Cannot read bulletin: "+e.message}
+};
+$("#awipsBuild").onclick=()=>{
+ const status=$("#awipsStatus"),event=$("#awipsEvent").value.trim().toUpperCase(),locs=$("#awipsLoc").value.trim().split(/[\s,]+/).filter(Boolean),issue=$("#awipsIssue").value.trim(),duration=$("#awipsDuration").value.trim(),sender=$("#awipsSender").value.trim().toUpperCase();
+ if(awipsParsedText===null||$("#awipsText").value!==awipsParsedText){status.textContent="Read the current bulletin before creating a header.";return}
+ if(!/^[A-Z0-9]{3}$/.test(event)){status.textContent="Enter a three-character SAME event.";return}
+ if(!locs.length||locs.some(l=>!/^\d{6}$/.test(l))){status.textContent="Enter one or more six-digit SAME locations.";return}
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(issue)){status.textContent="Enter the bulletin issue time in UTC.";return}
+ const dt=new Date(issue+":00Z");if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,16)!==issue){status.textContent="Invalid UTC issue time.";return}
+ if(!/^\d{4}$/.test(duration)||+duration.slice(2)>59||duration==="0000"){status.textContent="Enter a nonzero SAME duration as HHMM.";return}
+ if(!/^[A-Z0-9/ ]{1,8}$/.test(sender)){status.textContent="Enter a sender ID using 1–8 letters, numbers, spaces or slashes.";return}
+ const day=Math.floor((Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),dt.getUTCDate())-Date.UTC(dt.getUTCFullYear(),0,1))/86400000)+1,pad=(n,w)=>String(n).padStart(w,"0"),jul=pad(day,3)+pad(dt.getUTCHours(),2)+pad(dt.getUTCMinutes(),2);
+ const raw="ZCZC-WXR-"+event+"-"+locs.join("-")+"+"+duration+"-"+jul+"-"+sender+"-",result=shParse(raw);
+ if(result.err){status.textContent=result.why||result.err;return}
+ if($("#sh").value.trim()&&!window.confirm("Replace the existing SAME header with this draft?"))return;
+ pendingLocation=null;$("#sh").value=raw;shLive();customTextScopeStatus();status.textContent="Draft placed in SAME header box. Review every field; press OK only when ready to encode.";
+};
 // Guided builder uses the same validation and EAN/PEP safeguards as the header box.
 (function initBuilder(){
  const org=$("#buildOrg"),evt=$("#buildEvent");
